@@ -242,7 +242,8 @@ class TestWriteOutputs(SheetTestCase):
 
         self.assertTrue(pd.read_csv(os.path.join(out_dir, "removed_first.csv")).empty)
         self.assertEqual(list(pd.read_csv(os.path.join(out_dir, "removed_second.csv"))["id"]), ["site"])
-        self.assertEqual(len(pd.read_csv(os.path.join(out_dir, "metadata.csv"))), 3)
+        self.assertEqual(list(pd.read_csv(os.path.join(out_dir, "metadata_kept.csv"))["id"]), ["ref", "copy"])
+        self.assertFalse(os.path.exists(os.path.join(out_dir, "metadata.csv")))
         with open(os.path.join(out_dir, "candidates.fa")) as f:
             self.assertEqual(f.read(), f">ref\n{padded('AAAA')}\n")
 

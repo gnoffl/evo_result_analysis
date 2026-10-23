@@ -141,7 +141,7 @@ def check_config_paths(table: pd.DataFrame) -> None:
 def main() -> None:
     """Re-derive everything and report."""
     output = bl.OUTPUT
-    table = pd.read_csv(os.path.join(output, "library_table.csv"))
+    table = pd.read_csv(os.path.join(output, "full_meta_data_gernot.csv"))
     selected = pd.read_csv(os.path.join(output, "selected_keys.csv"))
     front_table = pd.read_csv(  # pyright: ignore[reportCallIssue]
         os.path.join(output, "front_table.csv.gz"),
@@ -154,7 +154,7 @@ def main() -> None:
     check_numbering(table)
     check_reference_pointers(table)
     check_reference_is_the_zero_mutation_entry(table, front_table)
-    check_upload_sheet(table, os.path.join(output, "library_upload.csv"))
+    check_upload_sheet(table, os.path.join(output, "selection_gernot.csv"))
     check_config_paths(table)
 
     print(f"entries {len(table)}")

@@ -92,7 +92,7 @@ Step 2: picks `TARGET=57_000` entries from `front_table.csv.gz` in three masked 
 - `select_candidates(front_table: pd.DataFrame, target: int, seed: int, target_best: int = 0, mutation_counts: Sequence[int] = BEST_MUTATION_COUNTS) -> pd.DataFrame` — the three stages in order. Raises if the target is below what the earlier stages took, if a ranking cannot supply its quota of new entries, or if the fronts cannot reach the target.
 
 ## selection/build_library.py  [script]
-Step 3: fetches the sequences of the selected entries, numbers them and gives them reference pointers. Nothing is screened or deduplicated here; that happens in `qa/check_upload_sheets.py`. Writes `library_table.csv`, `library_upload.csv` (the five upload columns, one row per entry) and `configs_to_copy.txt`.
+Step 3: fetches the sequences of the selected entries, numbers them and gives them reference pointers. Nothing is screened or deduplicated here; that happens in `qa/check_upload_sheets.py`. Writes `full_meta_data_gernot.csv`, `selection_gernot.csv` (the five upload columns, one row per entry) and `configs_to_copy.txt`.
 
 - `RUNS`, `CONFIGS`, `OUTPUT` — the run tree, the Evolution `configs/starrseq_v2` and the output dir.
 - `GENOME_BY_SPECIES` — `{"arabidopsis": "TAIR10", "ntab": "Ntab-TN90"}`. `AUTHOR`, `CONFIG_PREFIX`, `CONFIG_FOLDERS`, `SORT_KEY`.
@@ -109,7 +109,7 @@ Step 3: fetches the sequences of the selected entries, numbers them and gives th
 - `build_library(selected: pd.DataFrame, front_table: pd.DataFrame, runs_root: str) -> pd.DataFrame` — the whole step 3, from merge through reference pointers and `path_to_config`.
 
 ## qa/check_upload_sheets.py  [script]
-Step 4: cleans the pooled upload sheets of all contributors, .csv or .ods (CLI: `<configs_root> <out_dir> <sheet>...`). Drops failing rows with their reasons, cascades the drops along `reference`, and deduplicates the survivors on `product`. Duplicates stay in the table but are not ordered. Writes `metadata.csv` (`FULL_TABLE_COLUMNS`), `removed_<sheet>.csv` per input sheet and `candidates.fa` (representatives only). Prints drop counts per sheet and the oligo count against `BUDGET`.
+Step 4: cleans the pooled upload sheets of all contributors, .csv or .ods (CLI: `<configs_root> <out_dir> <sheet>...`). Drops failing rows with their reasons, cascades the drops along `reference`, and deduplicates the survivors on `product`. Duplicates stay in the table but are not ordered. Writes `metadata_kept.csv` (kept rows, `FULL_TABLE_COLUMNS`), `removed_<sheet>.csv` (dropped rows only) per input sheet and `candidates.fa` (representatives only). Prints drop counts per sheet and the oligo count against `BUDGET`.
 
 - `UPLOAD_COLUMNS` — the five template column names. `FULL_TABLE_COLUMNS` — those plus `source_file`, `drop_reasons`, `representative_id`.
 - `SEQUENCE_LENGTH=170`. `RESTRICTION_SITE` — regex for BsaI `GGTCTC` and its reverse complement `GAGACC`, which also matches `GGTCT`/`GAGAC` at the end of the sequence (the cloning suffix supplies the final C). `BUDGET=100_000` (only reported).

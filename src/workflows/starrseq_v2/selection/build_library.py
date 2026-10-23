@@ -161,8 +161,8 @@ def main() -> None:
     )
     table = build_library(selected, front_table, RUNS)
 
-    table.to_csv(os.path.join(OUTPUT, "library_table.csv"), index=False)
-    write_upload_sheet(table, os.path.join(OUTPUT, "library_upload.csv"))
+    table.to_csv(os.path.join(OUTPUT, "full_meta_data_gernot.csv"), index=False)
+    write_upload_sheet(table, os.path.join(OUTPUT, "selection_gernot.csv"))
     sources = config_source_paths(table["config_name"].unique(), CONFIGS)
     with open(os.path.join(OUTPUT, "configs_to_copy.txt"), "w") as f:
         for name in sorted(sources):

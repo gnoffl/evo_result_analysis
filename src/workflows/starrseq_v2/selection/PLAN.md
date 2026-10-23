@@ -592,8 +592,8 @@ Into `output/` (already gitignored):
 
 | file | content |
 | --- | --- |
-| `library_table.csv` | one row per selected entry — my run context for analysis, joined to step 4's full table on `identifier` = `id` |
-| `library_upload.csv` | the five template columns (`Number, id, reference, product, path_to_config`), one row per entry — my input to step 4 |
+| `full_meta_data_gernot.csv` | one row per selected entry — my run context for analysis, joined to step 4's full table on `identifier` = `id` |
+| `selection_gernot.csv` | the five template columns (`Number, id, reference, product, path_to_config`), one row per entry — my input to step 4 |
 | `configs_to_copy.txt` | the 68 config source paths to copy into `configs_gernot/` |
 
 The template's `reference` column expects a literal 170 bp sequence, which
@@ -665,8 +665,8 @@ Into `<out_dir>`:
 
 | file | content |
 | --- | --- |
-| `metadata.csv` | every input row: the five template columns, `source_file`, `drop_reasons` (empty = kept), `representative_id` (empty = dropped) |
-| `removed_<sheet>.csv` | per input sheet, its dropped rows with their reasons — to hand back to the author. Written even when empty. Duplicates are not listed. |
+| `metadata_kept.csv` | kept rows only: the five template columns, `source_file`, `drop_reasons` (empty for kept rows), `representative_id` |
+| `removed_<sheet>.csv` | per input sheet, its dropped rows with their reasons — to hand back to the author. Written even when empty. Duplicates are not listed. These are the only place dropped rows appear. |
 | `candidates.fa` | the representatives only, `id` → 170 bp — what is ordered |
 
 There is no separate representatives-only sheet: the FASTA headers are ids, and

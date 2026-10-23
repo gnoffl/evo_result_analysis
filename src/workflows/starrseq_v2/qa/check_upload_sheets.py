@@ -157,8 +157,9 @@ def write_fasta(table: pd.DataFrame, path: str) -> None:
 
 
 def write_outputs(full_table: pd.DataFrame, out_dir: str) -> None:
-    """Write the full table, one removed-rows CSV per source file and the representatives' FASTA."""
-    full_table.to_csv(os.path.join(out_dir, "metadata.csv"), index=False)
+    """Write the kept rows, one removed-rows CSV per source file and the representatives' FASTA."""
+    kept = full_table.loc[full_table["drop_reasons"] == ""]
+    kept.to_csv(os.path.join(out_dir, "metadata_kept.csv"), index=False)
     removed = full_table.loc[full_table["drop_reasons"] != ""]
     for source_file in full_table["source_file"].unique():
         rows = removed.loc[removed["source_file"] == source_file]
