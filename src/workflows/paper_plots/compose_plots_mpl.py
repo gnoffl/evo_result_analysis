@@ -154,6 +154,7 @@ def _populate_fig2(fig: plt.Figure) -> None:
     runs = [
         {
             "row_label": "maximization",
+            "y_label": "Maximum deepCRE prediction",
             "results_folder": (
                 "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
                 "paper_runs/single_mutation/"
@@ -167,6 +168,7 @@ def _populate_fig2(fig: plt.Figure) -> None:
         },
         {
             "row_label": "minimization",
+            "y_label": "Minimum deepCRE prediction",
             "results_folder": (
                 "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
                 "paper_runs/single_mutation/"
@@ -221,6 +223,8 @@ def _populate_fig2(fig: plt.Figure) -> None:
         )
         # Small, edgeless markers keep the dense minimisation panel legible.
         scatter_mappable.set_sizes([_SCATTER_MARKER_SIZE])
+        scatter_ax.set_xlabel("Reference deepCRE prediction")
+        scatter_ax.set_ylabel(run["y_label"])
 
         show_average_pareto_front(
             run["results_folder"],
@@ -1532,7 +1536,7 @@ def fig6() -> None:
 
 
 if __name__ == "__main__":
-    # fig2()
+    fig2()
     # fig3()
-    fig4()
+    # fig4()
     # fig6()

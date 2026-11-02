@@ -428,8 +428,8 @@ def draw_visualize_start_vs_max_fitness_by_mutations(stats: Dict[str, Dict[str, 
         fit_y = _sigmoid(fit_x, slope, intercept)
         ax.plot(fit_x, fit_y, color=fit_line_color, linewidth=1.2, zorder=3)
 
-    ax.set_xlabel('Start Fitness')
-    ax.set_ylabel('Final Fitness')
+    ax.set_xlabel('Reference deepCRE prediction')
+    ax.set_ylabel('')
     if titles:
         ax.set_title('Start Fitness vs Final Fitness (Colored by Mutations at Half Max)')
     if add_colorbar:
