@@ -847,6 +847,11 @@ _FIG4_DEEPCIS_MUTATION_COLOR = _FIG4_DEEPCIS_MAGMA(0.55)  # keeps a red look
 # figure is untouched by the switch to boxes and dots.
 _FIG4_CONDITION_COLORS = {"Constrained": "#3b0f70", "Unconstrained": "#f9795d"}
 _FIG4_GROUP_COLORS = {"GOF": "#ca3e72", "LOF": "#fec68a"}
+# Scatter y-axis label per run objective.
+_FIG4_SCATTER_Y_LABELS = {
+    "max": "Maximum deepCRE prediction",
+    "min": "Minimum deepCRE prediction",
+}
 # Legend names shown in the figure for the gene-set keys used by the data.
 _FIG4_GROUP_DISPLAY_NAMES = {"GOF": "UT", "LOF": "DT"}
 
@@ -1149,6 +1154,7 @@ def _populate_fig4(fig: plt.Figure) -> None:
             fit_line_color=_FIT_LINE_COLOR,
         )
         scatter_mappable.set_sizes([_SCATTER_MARKER_SIZE])
+        scatter_ax.set_ylabel(_FIG4_SCATTER_Y_LABELS[run["objective"]])
 
         # The histogram cell is split into a broken-y pair: the same histogram is
         # drawn on both, each showing only its own slice of the count range.
@@ -1540,7 +1546,7 @@ def fig6() -> None:
 
 
 if __name__ == "__main__":
-    fig2()
+    # fig2()
     # fig3()
-    # fig4()
+    fig4()
     # fig6()
