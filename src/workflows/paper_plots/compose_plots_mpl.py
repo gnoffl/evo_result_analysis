@@ -713,7 +713,7 @@ def fig3() -> None:
 # one y-range, both minimization panels another).
 _FIG4_RUNS: List[Dict[str, str]] = [
     {
-        "row_label": "GOF",
+        "row_label": "UT",
         "objective": "max",
         "stats_json": (
             "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
@@ -721,7 +721,7 @@ _FIG4_RUNS: List[Dict[str, str]] = [
         ),
     },
     {
-        "row_label": "LOF",
+        "row_label": "DT",
         "objective": "min",
         "stats_json": (
             "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
@@ -729,7 +729,7 @@ _FIG4_RUNS: List[Dict[str, str]] = [
         ),
     },
     {
-        "row_label": "GOF (natural)",
+        "row_label": "UT (natural)",
         "objective": "max",
         "stats_json": (
             "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
@@ -737,7 +737,7 @@ _FIG4_RUNS: List[Dict[str, str]] = [
         ),
     },
     {
-        "row_label": "LOF (natural)",
+        "row_label": "DT (natural)",
         "objective": "min",
         "stats_json": (
             "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
@@ -847,6 +847,8 @@ _FIG4_DEEPCIS_MUTATION_COLOR = _FIG4_DEEPCIS_MAGMA(0.55)  # keeps a red look
 # figure is untouched by the switch to boxes and dots.
 _FIG4_CONDITION_COLORS = {"Constrained": "#3b0f70", "Unconstrained": "#f9795d"}
 _FIG4_GROUP_COLORS = {"GOF": "#ca3e72", "LOF": "#fec68a"}
+# Legend names shown in the figure for the gene-set keys used by the data.
+_FIG4_GROUP_DISPLAY_NAMES = {"GOF": "UT", "LOF": "DT"}
 
 # Legends of the two bottom-row panels are drawn below their axes (just under the
 # x-label) instead of inside, where the data would overlap them.
@@ -1246,6 +1248,8 @@ def _populate_fig4(fig: plt.Figure) -> None:
     allowance_ax.set_ylabel("Mutations at natural positions (%)")
     panel_label(allowance_ax, _FIG4_ALLOWANCE_LETTER)
     _move_legend_below(allowance_ax)
+    for legend_text in allowance_ax.get_legend().get_texts():
+        legend_text.set_text(_FIG4_GROUP_DISPLAY_NAMES[legend_text.get_text()])
 
     # --- Example-gene deepCIS track (bottom row, full width) -----------------
     deepcis_ax = fig.add_subplot(bottom_grid[1, :])
