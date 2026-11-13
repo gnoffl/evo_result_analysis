@@ -274,3 +274,5 @@ src/workflows/adversarial/**/*.png
 src/workflows/starrseq_v2/selection/output/
 src/workflows/starrseq_v2/qa/output/
 src/workflows/starrseq_v2/qa/input/
+src/workflows/hoffie/zm00001eb002590_identity/downloads/
+src/workflows/hoffie/zm00001eb002590_identity/strand_mapping/data/
