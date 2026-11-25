@@ -115,6 +115,15 @@ Pareto-front-over-generations scatter series for one hardcoded example gene (`RU
 - `load_final_front() -> tuple[list[float], list[float]]` — final front of hardcoded `RUN_DIR` (no args).
 - `load_final_front_and_rejected() -> tuple[tuple, tuple]` — final front + all population-snapshot candidates (dedup by sequence) not on the final front; hardcoded `RUN_DIR`.
 
+## example_gene_pareto/unconstrained_comparison.py  [script]
+Same cumulative frame series for the unconstrained (`GOF_single_mutation`) run of the example gene → `plots/unconstrained/`, plus the natural series with the unconstrained final front as hollow reference on one extra frame after the final front → `plots/natural_vs_unconstrained/`; one shared axis range. Reuses `example_gene_pareto` loaders/plotting.
+
+- `UNCONSTRAINED_RUN_DIR`, `UNCONSTRAINED_GENERATIONS` (intermediate fronts to show; final always appended).
+- `front_file_names(generations: list[int]) -> list[str]` — `pareto_front_gen_<NNNNN>.json` names + `pareto_front.json`.
+- `load_colored_fronts(run_dir: Path, file_names: list[str]) -> list[tuple]` — (label, counts, predictions, magma color) in progression order.
+- `add_reference_front(fig, mutation_counts, predictions) -> None` — hollow-marker overlay + legend entry on a `plot_fronts_up_to` figure.
+- `save_series(colored_fronts, start, limits, output_dir, reference=None) -> None` — writes `step_XX_*.<OUTPUT_FORMAT>` frames.
+
 ## example_gene_pareto/mutation_locations.py  [library]
 Prints 0-based positions (in the 3020 bp window) of selected front members' mutations for the example gene; run directly. Uses `analysis.mutations.summarize_mutations.MutationsGene`. `GENE_RUN_DIR`, `FINAL_GENERATION`, `find_front_member` imported by paper_plots/compose_plots_mpl.
 

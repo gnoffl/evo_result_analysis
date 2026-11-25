@@ -42,9 +42,12 @@ Plot sibling-model agreement from `reevaluate.py` CSVs. Run: `python src/workflo
 - `set_robust_ylimits(axes, spread, reference_values, short_note=False, annotate_truncation=True) -> None` — y-limits to IQR ∪ reference line (+10% pad) and text note of how far the min–max band is cut off.
 - `draw_pooled_panel(axes, prepared, short_note=False, show_min_max=True, reference_color=..., others_color=...) -> List[Artist]` — ax-injectable pooled normalized panel (median over genes of optimization model vs other-model spread).
 - `draw_example_panel(axes, prepared, gene_id: str, reference_color=..., others_color=...) -> List[Artist]` — ax-injectable single-gene raw-prediction panel.
-- `plot_pooled(prepared, run_name: str, output_folder: str, output_format: str) -> str` — standalone pooled figure → `pooled.<fmt>`.
+- `plot_pooled(prepared, output_folder: str, output_format: str) -> str` — standalone pooled figure → `pooled.<fmt>`; no title, no min-max band, x cropped to `POOLED_MAX_MUTATION_COUNT` (50).
+- `species_name(prediction_column: str) -> str` — `Z_mays`-style species from an MSR prediction column; falls back to the column minus `prediction_`.
+- `summarize_per_model(prepared) -> pd.DataFrame` — median over genes of each other model's normalized prediction per mutation count; columns = species, ordered by mean |distance| to the optimization model's median.
+- `plot_per_model(prepared, output_folder: str, output_format: str) -> str` — one line per other model + optimization model → `per_model.<fmt>`.
 - `compute_mean_normalized_gap(prepared: pd.DataFrame) -> pd.Series` — per gene mean over mutation counts of |median normalized other-models − normalized optimization fitness|, sorted ascending.
 - `select_example_genes(prepared: pd.DataFrame, number_of_genes: int) -> List[str]` — genes at evenly spaced ranks of the gap (min, …, max).
 - `plot_examples(prepared, run_name, output_folder, output_format, example_genes=None) -> Tuple[str, List[str]]` — standalone example-gene figure → `examples.<fmt>`.
-- `plot_csv(csv_path: str, output_format: str, example_genes=None, minimum_fitness_range: float = 0.0) -> Dict[str, str]` — full per-CSV pipeline (clean ids, prepare, gap CSV, both figures).
+- `plot_csv(csv_path: str, output_format: str, example_genes=None, minimum_fitness_range: float = 0.0) -> Dict[str, str]` — full per-CSV pipeline (clean ids, prepare, gap CSV, pooled, per-model and example figures).
 - `report_expansion(prepared: pd.DataFrame) -> str` — one-line summary of the fraction of forward-filled rows.

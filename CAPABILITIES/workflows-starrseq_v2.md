@@ -127,8 +127,19 @@ Step 4: cleans the pooled upload sheets of all contributors, .csv or .ods (CLI: 
 - `write_fasta(table: pd.DataFrame, path: str) -> None` — one `>id` record per row.
 - `write_outputs(full_table: pd.DataFrame, out_dir: str) -> None` — the full table, one removed-rows CSV per source file (empty if nothing was removed), and the representatives' FASTA.
 
+## selection/extract_gene_ids.py  [script]
+Writes one `output/measured_gene_ids_gernot_<species>.csv` (single `gene_id` column) per species: our own genes with at least one measured entry, i.e. an entry of `full_meta_data_gernot.csv` whose `identifier` is kept in `qa/output/metadata_kept.csv` (duplicates count; their representative's oligo measures them). Run as `python -m workflows.starrseq_v2.selection.extract_gene_ids` from `src/`.
+
+- `measured_genes(metadata: pd.DataFrame, kept: pd.DataFrame) -> pd.DataFrame` — unique `species, gene_id` rows of the entries whose `identifier` is an `id` in `kept`.
+
 ## selection/verify_pool_front_table_untested.py  [one-off]
 Independent cross-check of `pool_front_table` outputs against every raw source (folder names, parameters.json, fronts, stats, metadata, FASTAs). Prints the failed checks.
 
 ## selection/verify_build_library_untested.py  [one-off]
 Independent cross-check of `build_library` outputs (all selected entries written, numbering, reference pointers, upload CSV) against the raw fronts.
+
+## slide_plots/baseline_success.py  [script]
+Presentation bar plot of all baseline-group runs: mean ± SD prediction before (`start_fitness`) and after (`final_fitness`) optimisation per direction × species, written as `baseline_success.png` plus a summary CSV in `slide_plots/output/`. Reads `selection/output/run_overview.csv`. Run as `python -m workflows.starrseq_v2.slide_plots.baseline_success` from `src/`.
+
+- `summarize(run_overview: pd.DataFrame) -> pd.DataFrame` — n, mean and SD of start/final fitness of the baseline runs per (direction, species).
+- `plot_summary(summary: pd.DataFrame, output_path: str) -> None` — grouped before/after bars per direction × species.
