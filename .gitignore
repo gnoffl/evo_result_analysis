@@ -276,3 +276,6 @@ src/workflows/starrseq_v2/qa/output/
 src/workflows/starrseq_v2/qa/input/
 src/workflows/hoffie/zm00001eb002590_identity/downloads/
 src/workflows/hoffie/zm00001eb002590_identity/strand_mapping/data/
+src/workflows/starrseq_v2/slide_plots/output/
+# pairwise epistasis of endpoint mutations
+src/workflows/mutation_epistasis/outputs/
