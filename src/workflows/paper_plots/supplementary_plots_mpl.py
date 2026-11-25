@@ -65,6 +65,7 @@ from workflows.evo_alg_pooled_plots.tf_comparison.tf_comparison_plot import (
     plot_heatmap,
     q_to_stars,
 )
+from workflows.paper_plots.compose_plots_mpl import _populate_fig2
 from workflows.paper_plots.style import (
     DOUBLE_COLUMN_MM,
     figure_size_inches,
@@ -689,14 +690,72 @@ def fig_s3() -> None:
         plt.close(fig)
 
 
-SUPPLEMENTARY_FIGURES: List = [fig_s1, fig_s2, fig_s3]
+# Supplementary figure S4: figure 2 for Z. mays. Same keys as compose_plots_mpl's
+# _FIG2_RUNS: raw evolution run folder for the Pareto fronts, stats JSON of
+# get_stats_per_gene for the scatter and the histogram.
+_ZEA_FIG2_RUNS: List[Dict[str, str]] = [
+    {
+        "row_label": "maximization",
+        "y_label": "Maximum deepCRE prediction",
+        "results_folder": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+            "paper_runs/single_mutation/"
+            "maize_toolkit_msr_max_single_260225_023558_509964"
+        ),
+        "stats_json": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+            "paper_runs/single_mutation/zea_msr_max_single/"
+            "stats_zea_msr_max_single.json"
+        ),
+    },
+    {
+        "row_label": "minimization",
+        "y_label": "Minimum deepCRE prediction",
+        "results_folder": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+            "paper_runs/single_mutation/"
+            "maize_toolkit_msr_min_single_260224_233447_380062"
+        ),
+        "stats_json": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+            "paper_runs/single_mutation/zea_msr_min_single/"
+            "stats_zea_msr_min_single.json"
+        ),
+    },
+]
+
+
+def fig_s4() -> None:
+    """Compose supplementary figure S4: figure 2 for the Z. mays runs.
+
+    Identical layout to figure 2 (scatter of start vs. final fitness, average
+    normalized Pareto front, histogram of mutations at half max effect; max run
+    on top, min run below), drawn by its populate function with the maize runs.
+    Unlike figure 2, the Pareto fronts are shown over their full range.
+    """
+    with publication_style():
+        fig = plt.figure(
+            figsize=figure_size_inches(DOUBLE_COLUMN_MM, 100.0), layout="constrained"
+        )
+        # Maize optimizes more slowly than A. thaliana, so fig 2's crop at 45
+        # mutations would cut the fronts before they saturate: show the full range.
+        _populate_fig2(fig, _ZEA_FIG2_RUNS, pareto_x_max=None)
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        save_publication_figure(
+            fig, os.path.join(OUTPUT_DIR, "figS4_fig2_zea.svg")
+        )
+        plt.close(fig)
+
+
+SUPPLEMENTARY_FIGURES: List = [fig_s1, fig_s2, fig_s3, fig_s4]
 
 
 def main() -> None:
     """Render every supplementary figure into :data:`OUTPUT_DIR`."""
-    for figure_function in SUPPLEMENTARY_FIGURES:
-        figure_function()
-        print(f"Rendered {figure_function.__name__}")
+    # for figure_function in SUPPLEMENTARY_FIGURES:
+    #     figure_function()
+    #     print(f"Rendered {figure_function.__name__}")
+    fig_s4()
 
 
 if __name__ == "__main__":

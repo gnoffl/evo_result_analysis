@@ -19,7 +19,8 @@ from typing import Any, Dict, List, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib import colormaps
+from matplotlib import colormaps  # type: ignore[attr-defined]
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
 from analysis.motives.deepcis_visualize import MUTATION_MARKER_COLOR, _plot_gene_tf
@@ -140,7 +141,42 @@ def _load_stats(stats_json_path: str) -> Dict[str, Dict[str, Any]]:
         return json.load(stats_file)
 
 
-def _populate_fig2(fig: plt.Figure) -> None:
+# The two runs of figure 2 (maximization row, then minimization row): the raw
+# evolution run folder read by show_average_pareto_front and the precomputed
+# stats JSON of get_stats_per_gene.
+_FIG2_RUNS: List[Dict[str, str]] = [
+    {
+        "row_label": "maximization",
+        "y_label": "Maximum deepCRE prediction",
+        "results_folder": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+            "paper_runs/single_mutation/"
+            "arabidopsis_toolkit_msr_max_single_260224_155640_550482"
+        ),
+        "stats_json": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+            "paper_runs/single_mutation/ara_msr_max_single/"
+            "stats_ara_msr_max_single.json"
+        ),
+    },
+    {
+        "row_label": "minimization",
+        "y_label": "Minimum deepCRE prediction",
+        "results_folder": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+            "paper_runs/single_mutation/"
+            "arabidopsis_toolkit_msr_min_single_260224_115131_937839"
+        ),
+        "stats_json": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+            "paper_runs/single_mutation/ara_msr_min_single/"
+            "stats_ara_msr_min_single.json"
+        ),
+    },
+]
+
+
+def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None:
     """Draw all six panels of figure 2 onto ``fig``.
 
     Split out from :func:`fig2` so the figure can be built once and then either
@@ -150,38 +186,9 @@ def _populate_fig2(fig: plt.Figure) -> None:
 
     Args:
         fig: An (empty) figure to populate with a 2x3 grid of panels.
+        runs: The maximization and the minimization run, with the keys of
+            :data:`_FIG2_RUNS`. Pass other runs to get the same figure for them.
     """
-    runs = [
-        {
-            "row_label": "maximization",
-            "y_label": "Maximum deepCRE prediction",
-            "results_folder": (
-                "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
-                "paper_runs/single_mutation/"
-                "arabidopsis_toolkit_msr_max_single_260224_155640_550482"
-            ),
-            "stats_json": (
-                "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
-                "paper_runs/single_mutation/ara_msr_max_single/"
-                "stats_ara_msr_max_single.json"
-            ),
-        },
-        {
-            "row_label": "minimization",
-            "y_label": "Minimum deepCRE prediction",
-            "results_folder": (
-                "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
-                "paper_runs/single_mutation/"
-                "arabidopsis_toolkit_msr_min_single_260224_115131_937839"
-            ),
-            "stats_json": (
-                "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
-                "paper_runs/single_mutation/ara_msr_min_single/"
-                "stats_ara_msr_min_single.json"
-            ),
-        },
-    ]
-
     panel_letters = [["A", "C", "E"], ["B", "D", "F"]]
 
     # Pre-load stats so the scatter panels can share one colour normalisation.
@@ -222,7 +229,7 @@ def _populate_fig2(fig: plt.Figure) -> None:
             vmax=global_max_mutations,
         )
         # Small, edgeless markers keep the dense minimisation panel legible.
-        scatter_mappable.set_sizes([_SCATTER_MARKER_SIZE])
+        scatter_mappable.set_sizes(np.array([_SCATTER_MARKER_SIZE]))
         scatter_ax.set_xlabel("Reference deepCRE prediction")
         scatter_ax.set_ylabel(run["y_label"])
 
@@ -486,7 +493,7 @@ def _draw_significant_tf_heatmap(ax: plt.Axes, colorbar_ax: plt.Axes) -> None:
 
     # Force every TF label to show: in this shorter axes seaborn's default "auto"
     # y-ticks would otherwise thin the labels to every other TF.
-    n_rows, n_columns = matrix.shape
+    n_rows = matrix.shape[0]
     ax.set_yticks(np.arange(n_rows) + 0.5)
     tf_names = [tf.split("_", 1)[0] for tf in matrix.index]
     ax.set_yticklabels(tf_names, rotation=0)
@@ -530,7 +537,7 @@ def _color_bars_neutral(ax: plt.Axes) -> None:
         bar.set_alpha(_BAR_ALPHA)
 
 
-def _populate_fig3(fig: plt.Figure) -> None:
+def _populate_fig3(fig: Figure) -> None:
     """Draw all seven panels of figure 3 onto ``fig``.
 
     Layout is one flat 4-column x 5-row grid (no nested outer halves). Row 0
@@ -676,7 +683,7 @@ def _populate_fig3(fig: plt.Figure) -> None:
     # -0.08 and +0.02 mirror panel_label's default x and (y - 1) offsets.
     c_label_x = c_axes_position.x0 - 0.08 * c_axes_position.width
     heatmap_position = heatmap_ax.get_position()
-    heatmap_label.set_transform(fig.transFigure)
+    heatmap_label.set_transform(fig.transFigure)  # type: ignore[attr-defined]
     heatmap_label.set_position(
         (c_label_x, heatmap_position.y1 + 0.02 * heatmap_position.height)
     )
@@ -849,8 +856,8 @@ _FIG4_CONDITION_COLORS = {"Constrained": "#3b0f70", "Unconstrained": "#f9795d"}
 _FIG4_GROUP_COLORS = {"GOF": "#ca3e72", "LOF": "#fec68a"}
 # Scatter y-axis label per run objective.
 _FIG4_SCATTER_Y_LABELS = {
-    "max": "Maximum deepCRE prediction",
-    "min": "Minimum deepCRE prediction",
+    "max": "Max. deepCRE prediction",
+    "min": "Min. deepCRE prediction",
 }
 # Legend names shown in the figure for the gene-set keys used by the data.
 _FIG4_GROUP_DISPLAY_NAMES = {"GOF": "UT", "LOF": "DT"}
@@ -1070,7 +1077,7 @@ def _move_legend_below(ax: plt.Axes) -> None:
     )
 
 
-def _populate_fig4(fig: plt.Figure) -> None:
+def _populate_fig4(fig: Figure) -> None:
     """Draw figure 4 onto ``fig``: run rows, region panels, example-gene track.
 
     The figure splits top/bottom first, and each half owns its own grid so their
@@ -1153,7 +1160,7 @@ def _populate_fig4(fig: plt.Figure) -> None:
             mean_start_line_color=_MEAN_START_LINE_COLOR,
             fit_line_color=_FIT_LINE_COLOR,
         )
-        scatter_mappable.set_sizes([_SCATTER_MARKER_SIZE])
+        scatter_mappable.set_sizes(np.array([_SCATTER_MARKER_SIZE]))
         scatter_ax.set_ylabel(_FIG4_SCATTER_Y_LABELS[run["objective"]])
 
         # The histogram cell is split into a broken-y pair: the same histogram is
@@ -1254,7 +1261,7 @@ def _populate_fig4(fig: plt.Figure) -> None:
     allowance_ax.set_ylabel("Mutations at natural positions (%)")
     panel_label(allowance_ax, _FIG4_ALLOWANCE_LETTER)
     _move_legend_below(allowance_ax)
-    for legend_text in allowance_ax.get_legend().get_texts():
+    for legend_text in allowance_ax.get_legend().get_texts():  # type: ignore[union-attr]
         legend_text.set_text(_FIG4_GROUP_DISPLAY_NAMES[legend_text.get_text()])
 
     # --- Example-gene deepCIS track (bottom row, full width) -----------------
@@ -1378,7 +1385,7 @@ def _fig6_position_series(
 
 
 def _populate_fig6(
-    fig: plt.Figure, combined_df: pd.DataFrame, wrky_df: pd.DataFrame
+    fig: Figure, combined_df: pd.DataFrame, wrky_df: pd.DataFrame
 ) -> None:
     """Draw all three panels of figure 6 onto ``fig``.
 
