@@ -39,6 +39,7 @@ genuinely reusable (not workflow glue). Private `_helpers` are not indexed.
 | workflows/starrseq_v2 | STARR-seq v2: gene/window selection for runs, then front pooling → candidate selection → oligo library → QA of the pooled upload sheets | [workflows-starrseq_v2.md](workflows-starrseq_v2.md) |
 | workflows/mutation_distribution_analysis | Null model: random baseline sequences with matched SNP counts (conditional-Poisson sampler), scored by deepCRE | [workflows-mutation_distribution_analysis.md](workflows-mutation_distribution_analysis.md) |
 | workflows/mutation_distance_analysis | Inter-mutation distances vs random null (KS, Wasserstein) | [workflows-mutation_distance_analysis.md](workflows-mutation_distance_analysis.md) |
+| workflows/mutation_epistasis | Single + pairwise effects of the endpoint mutations on the reference (additivity / epistasis), GOF/LOF single runs | [workflows-mutation_epistasis.md](workflows-mutation_epistasis.md) |
 | workflows/adversarial | Rescore fronts with sibling MSR models (adversarial check) + plots | [workflows-adversarial.md](workflows-adversarial.md) |
 | workflows/compare_reruns | Compare two runs on shared genes (fitness, mutation overlap, paired Wilcoxon) | [workflows-compare_reruns.md](workflows-compare_reruns.md) |
 | workflows/hoffie | Hoffie-lab maize plasmid constructs (mostly hardcoded scripts) | [workflows-hoffie.md](workflows-hoffie.md) |
