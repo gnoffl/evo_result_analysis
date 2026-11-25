@@ -39,7 +39,7 @@ RUN_DIR = Path(
 )
 
 OUTPUT_DIR = Path(__file__).parent / "plots"
-OUTPUT_FORMAT = "svg"
+OUTPUT_FORMAT = "png"
 
 # Sequential colormap for the generation gradient (light = early, dark = late).
 GRADIENT_CMAP = "magma"
