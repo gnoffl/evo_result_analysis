@@ -19,6 +19,7 @@ Found while building the index. Nothing here has been consolidated. When you nee
 - Paired Wilcoxon: `natural_unconstrained_comparison.wilcoxon_paired_test` vs the private one in compare_runs.
 - Rank-biserial effect size: `natural_unconstrained_comparison.rank_biserial_effect_size` vs the private one in binding_vs_nonbinding.
 - `DEEPCRE_PATH` constant: defined in both overlap_analysis/_common and analyze_in_true_background.
+- Top-N + bottom-N rows of an ordered table: **preferred** `evo_alg_pooled_plots/tf_comparison/tf_comparison_calc.top_bottom_tfs` (de-duplicates overlapping ends); `analysis/motives/analyze_peaks.select_top_bottom` returns the whole frame when it has ≤ 2n rows.
 - Box outline recolouring: `runtime_benchmark_plot.color_box_outlines` vs private helpers in region_mutation_breakdown.
 
 ## Same job, different implementations
