@@ -212,22 +212,15 @@ def plot_dict_as_stacked_bars(data_dict: Dict, title: str, xlabel: str, ylabel: 
     if own_figure:
         plt.savefig(file_path, dpi=300, bbox_inches='tight')
 
-def make_line_plot_rolling_window(data_dict: Dict, name: str, output_format: str, window_size: int = 11, output_folder: str = ".", titles: bool = True, ax: Optional[plt.Axes] = None, plot_sum: bool = True):
-    """Create a rolling window line plot of mutations.
+def rolling_window_curves(data_dict: Dict, window_size: int, plot_sum: bool = False) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
+    """Rolling mean per base over the 3020 bp frame, NaN where a window overlaps the central 20 bp padding.
 
     Args:
-        data_dict (Dict): Dictionary containing mutation data.
-        name (str): Name to distinguish the output file.
-        window_size (int): Size of the rolling window. Defaults to 11.
-        output_folder (str): Path to the output folder for saving results. Defaults to ".".
-        titles (bool): Whether to draw the plot title.
-        ax (Optional[plt.Axes]): Axes to draw onto. When None, a standalone
-            figure is created and saved (unchanged behaviour); when given, the
-            plot is drawn onto ``ax`` and nothing is saved.
-        plot_sum (bool): Whether to draw the black "Sum" line (total over all
-            nucleotides). Defaults to True. For a net-change ("diff") input the
-            sum is identically zero and carries no information, so callers pass
-            False to plot only the four nucleotide lines.
+        data_dict: {position: {base: count}}; missing positions/bases count as 0.
+        plot_sum: Also return the "Sum" curve over A/C/G/T.
+
+    Returns:
+        (window centre positions, {"A"/"C"/"G"/"T"[/"Sum"]: rolling mean}), arrays of length 3020 - window_size + 1.
     """
     SEQUENCE_LENGTH = 3020
     PADDING = 20
@@ -250,6 +243,27 @@ def make_line_plot_rolling_window(data_dict: Dict, name: str, output_format: str
     start = math.ceil((valid_length - PADDING) // 2 - cutoff)
     end = math.ceil((valid_length + PADDING) // 2 + cutoff)
     results = {letter: np.concatenate((values[:start], np.array([np.nan]* (end - start)), values[end:])) for letter, values in results.items()}
+    return indexes, results
+
+
+def make_line_plot_rolling_window(data_dict: Dict, name: str, output_format: str, window_size: int = 11, output_folder: str = ".", titles: bool = True, ax: Optional[plt.Axes] = None, plot_sum: bool = True):
+    """Create a rolling window line plot of mutations.
+
+    Args:
+        data_dict (Dict): Dictionary containing mutation data.
+        name (str): Name to distinguish the output file.
+        window_size (int): Size of the rolling window. Defaults to 11.
+        output_folder (str): Path to the output folder for saving results. Defaults to ".".
+        titles (bool): Whether to draw the plot title.
+        ax (Optional[plt.Axes]): Axes to draw onto. When None, a standalone
+            figure is created and saved (unchanged behaviour); when given, the
+            plot is drawn onto ``ax`` and nothing is saved.
+        plot_sum (bool): Whether to draw the black "Sum" line (total over all
+            nucleotides). Defaults to True. For a net-change ("diff") input the
+            sum is identically zero and carries no information, so callers pass
+            False to plot only the four nucleotide lines.
+    """
+    indexes, results = rolling_window_curves(data_dict, window_size, plot_sum)
 
     if name.endswith("_to"):
         title = "Introduced Nucleotides"
