@@ -299,6 +299,8 @@ def plot_scaling_fit(
     title: Optional[str] = None,
     xlabel: Optional[str] = None,
     ax: Optional[plt.Axes] = None,
+    marker: str = "o",
+    linestyle: str = "-",
 ) -> plt.Axes:
     """Scatter runtime against a cost driver on log-log axes, with the fitted power laws.
 
@@ -328,6 +330,9 @@ def plot_scaling_fit(
         xlabel: Label for the x axis. When None it is derived from ``x_column``,
             which reads badly for a generic column such as ``"swept_value"``.
         ax: Axes to draw onto. When None a standalone figure is created.
+        marker: Marker of the points, so a second series drawn onto the same axes
+            (e.g. another device) can be told apart.
+        linestyle: Line style of the fitted power laws, for the same purpose.
 
     Returns:
         The Axes the points were drawn onto.
@@ -375,6 +380,7 @@ def plot_scaling_fit(
             s=8,
             alpha=0.55,
             color=colour,
+            marker=marker,
             label=label,
         )
         if fit is not None:
@@ -386,6 +392,7 @@ def plot_scaling_fit(
                 fit.coefficient * x_line**fit.exponent,
                 color=colour,
                 linewidth=1.6,
+                linestyle=linestyle,
             )
     ax.set_xscale("log")
     ax.set_yscale("log")
