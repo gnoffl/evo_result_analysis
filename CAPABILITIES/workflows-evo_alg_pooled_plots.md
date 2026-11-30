@@ -30,7 +30,7 @@ Annotated diverging TF × run heatmap (no stats/IO). Imported by paper_plots. Fo
 - `plot_heatmap(matrix: pd.DataFrame, annotate: bool, cbar_label: str = "diff_calc / gene", row_stars: Optional[Dict[str, str]] = None, cell_stars: Optional[Dict[str, Dict[str, str]]] = None, separator_after_column: Optional[int] = None, annotate_values: bool = True, add_colorbar: bool = True, transpose: bool = False, annotation_fontsize: Optional[float] = None, ax: Optional[plt.Axes] = None) -> Figure` — seaborn heatmap, symmetric colour limits ±max|value|, centred at 0; `row_stars` appended to TF tick labels, `cell_stars` `{run: {tf: stars}}` appended to cell values; optional thick divider; `transpose=True` puts TFs on x. ax-injection: with `ax` given no sizing/tight_layout.
 
 ## tf_comparison/minmax_comparison.py  [script]
-Maximization (ara max, GOF) vs minimization (ara min, LOF) TF heatmaps; run directly, writes to `minmax_comparison/`. Uses tf_comparison_calc + tf_comparison_plot.
+Maximization (ara max, UT) vs minimization (ara min, DT) TF heatmaps; run directly, writes to `minmax_comparison/`. Uses tf_comparison_calc + tf_comparison_plot.
 
 - `RUNS`, `LEFT_COLUMNS`, `RIGHT_COLUMNS`, `PAIRED_RUN_A`, `PAIRED_RUN_B`, `SINGLE_RUNS` — `(run_dir, label)` config for the four runs (paired ara runs share genes).
 - `NORMALIZATIONS` — `(key, file suffix, cbar label)` for per_gene and fold_change variants (same constant repeated in every tf_comparison script).
@@ -65,12 +65,13 @@ GOF and LOF each under four mutation constraints (unconstrained, natural, CRISPR
 ## benchmarks/runtime_benchmark_calc.py  [library]
 Load optimizer runtime benchmark `timings.json` files into a tidy frame; summaries, power-law scaling fits, sanity checks (no plotting). Imported by paper_plots/supplementary_plots_mpl.
 
-- `MIXED_HARDWARE_ROOT`, `MIXED_HARDWARE_DEVICE_FOLDERS`, `SAME_HARDWARE_ROOT`, `SAME_HARDWARE_DEVICE_FOLDERS` — benchmark trees and subfolder→device maps.
-- `GPU_CONTENTION_CAVEAT`, `SWEPT_PARAMETERS` (label prefix → config field), `ALGORITHMS` (`ga`, `greedy`), `REGIMES` (`unconstrained`, `natural`), `POWER_LAW_R_SQUARED_FLOOR` (0.95), `RUNTIME_COLUMN` (`algorithm_seconds`), `MODEL_LOAD_COLUMN`, `EVALUATIONS_COLUMN`, `SECONDS_PER_EVALUATION_COLUMN`, `EXPECTED_CELLS_PER_DEVICE`.
+- `MIXED_HARDWARE_ROOT`, `MIXED_HARDWARE_DEVICE_FOLDERS`, `SAME_HARDWARE_ROOT`, `SAME_HARDWARE_DEVICE_FOLDERS` — benchmark trees and subfolder→device maps; `SAME_HARDWARE_ROOT` is the v2 rerun (`dataset/benchmark/same_hardware_v2`, Evolution commit 82bc5ee).
+- `GPU_CONTENTION_CAVEAT`, `SWEPT_PARAMETERS` (label prefix → config field), `ALGORITHMS` (`ga`, `greedy`), `REGIMES` (`unconstrained`, `natural`), `POWER_LAW_R_SQUARED_FLOOR` (0.95), `RUNTIME_COLUMN` (`algorithm_seconds`), `MODEL_LOAD_COLUMN`, `EVALUATIONS_COLUMN`, `SECONDS_PER_EVALUATION_COLUMN`, `EXPECTED_CELLS_PER_DEVICE`, `PIVOT_POPULATION_SIZE` (100), `PIVOT_GENERATIONS` (1000).
 - `parse_run_directory_name(directory_name: str) -> Tuple[str, str, str]` — `<algorithm>_<label>_<regime>_<date>_<time>_<us>` → (algorithm, label, regime); validates.
 - `split_label(label: str) -> Tuple[str, int]` — e.g. `"pop50"` → (`"population_size"`, 50).
 - `load_timings_file(timings_path: Path, algorithm: str, device: str, label: str, regime: str) -> pd.DataFrame` — one row per sequence; validates the swept field and (GA) `n_evaluations == pop*(gen+1)`.
 - `load_benchmark_runtimes(benchmark_root: Path, device_folders: Dict[str, str]) -> pd.DataFrame` — all run folders → tidy frame, adds `seconds_per_evaluation` (NaN for greedy).
+- `add_pivot_to_generation_sweep(runtimes: pd.DataFrame) -> pd.DataFrame` — copies the GA `pop100` runs into the generation sweep as its 1000-generation level (the pivot is only run under the `pop100` label). Duplicates rows: use only for per-sweep plots/fits, not counts or cross-sweep pooling.
 - `check_expected_cells(runtimes: pd.DataFrame, expected_cells: Optional[Dict[str, int]] = None) -> pd.DataFrame` — cells/sequences found per (algorithm, device) vs expected.
 - `summarize_runtimes(runtimes: pd.DataFrame, group_columns: Sequence[str] = (...), value_column: str = RUNTIME_COLUMN) -> pd.DataFrame` — per-cell n, median, q1, q3, iqr, min, max.
 - `ScalingFit` (dataclass: exponent, exponent_ci_low, exponent_ci_high, coefficient, r_squared, n_points, confidence) — power law `y = coefficient * x**exponent`.
@@ -86,7 +87,7 @@ Runtime sweep boxplots and log-log scaling plots (ax-injection). Uses runtime_be
 - `REGIME_PALETTE`, `REGIME_ORDER`, `DEVICE_PALETTE`, `DEVICE_ORDER`, `SWEPT_PARAMETER_LABELS`, `RUNTIME_AXIS_LABEL`.
 - `color_box_outlines(ax: plt.Axes) -> None` — repaint each seaborn box's outline/median/whiskers/caps in its fill hue (matched by x-centre) and lighten fill; generic for any seaborn boxplot on log axes.
 - `plot_runtime_sweep(runtimes: pd.DataFrame, swept_parameter: Optional[str] = None, hue_column: str = "regime", value_column: str = RUNTIME_COLUMN, log_y: bool = True, show_points: bool = True, color_outlines: bool = True, output_dir: Optional[Path] = None, file_stem: str = "runtime_sweep", fmt: str = "png", show_legend: bool = True, show_title: bool = True, title: Optional[str] = None, ax: Optional[plt.Axes] = None) -> plt.Axes` — boxplots of runtime per swept value (categorical x) with jittered per-sequence dots.
-- `plot_scaling_fit(runtimes: pd.DataFrame, fits: Dict[str, ScalingFit], x_column: str = "n_evaluations", hue_column: str = "regime", value_column: str = RUNTIME_COLUMN, palette: Optional[Dict[str, str]] = None, output_dir=None, file_stem: str = "runtime_scaling", fmt: str = "png", show_legend: bool = True, show_title: bool = True, title=None, xlabel=None, ax=None) -> plt.Axes` — log-log scatter per hue level plus fitted power-law line; exponent/CI/R² in legend.
+- `plot_scaling_fit(runtimes: pd.DataFrame, fits: Dict[str, ScalingFit], x_column: str = "n_evaluations", hue_column: str = "regime", value_column: str = RUNTIME_COLUMN, palette: Optional[Dict[str, str]] = None, output_dir=None, file_stem: str = "runtime_scaling", fmt: str = "png", show_legend: bool = True, show_title: bool = True, title=None, xlabel=None, ax=None, marker: str = "o", linestyle: str = "-") -> plt.Axes` — log-log scatter per hue level plus fitted power-law line; exponent/CI/R² in legend. `marker`/`linestyle` tell apart a second series drawn onto the same ax (e.g. another device).
 
 ## benchmarks/runtime_benchmark.py  [script]
 Orchestrates the benchmark: `conda run -n deepCREshap python -m workflows.evo_alg_pooled_plots.benchmarks.runtime_benchmark`; module flag `USE_MIXED_HARDWARE_DATA` picks the tree; writes tables + one figure set per device into `benchmarks_same_hardware/` or `benchmarks_mixed_hardware/`.

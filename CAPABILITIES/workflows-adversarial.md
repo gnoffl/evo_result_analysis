@@ -1,6 +1,6 @@
 # src/workflows/adversarial/
 
-Checks whether Pareto-front sequences evolved against one MSR deepCRE model are also scored well by the sibling models of the same training run. `reevaluate.py` reads evolution run folders (`<gene>/parameters.json`, `saved_populations/pareto_front.json`, `reference_sequence.fa`), keeps one representative per mutation count, rescores with every `.h5` model in a folder and writes `outputs/<run>__<models>/adversarial_predictions.csv` + `input.csv` (provenance incl. model SHA-256 checksums, git commit). `plot.py` expands/normalizes those tables per gene and writes `pooled.<fmt>`, `examples.<fmt>`, `mean_normalized_gap.csv`; its panel functions are reused by supplementary fig S3. Rationale in `PLAN.md`.
+Checks whether Pareto-front sequences evolved against one MSR deepCRE model are also scored well by the sibling models of the same training run. `reevaluate.py` reads evolution run folders (`<gene>/parameters.json`, `saved_populations/pareto_front.json`, `reference_sequence.fa`), keeps one representative per mutation count, rescores with every `.h5` model in a folder and writes `outputs/<run>__<models>/adversarial_predictions.csv` + `input.csv` (provenance incl. model SHA-256 checksums, git commit). `plot.py` expands/normalizes those tables per gene and writes `pooled.<fmt>`, `examples.<fmt>`, `mean_normalized_gap.csv`; its panel functions are reused by supplementary fig S6. Rationale in `PLAN.md`.
 
 ## reevaluate.py  [script]
 Re-score Pareto fronts with all sibling models. Run: `python src/workflows/adversarial/reevaluate.py [--models-folder DIR] [--run-folders DIR ...] [--output-root DIR]` (defaults = MSR_models_M0X0.75 and the GOF/LOF single-mutation runs). Imports `deduplicate_pareto_front` from `analysis.overview.simple_result_stats`.
@@ -28,7 +28,7 @@ Re-score Pareto fronts with all sibling models. Run: `python src/workflows/adver
 - `reevaluate_run(run_folder: str, models: Dict[str, PredictingModel], model_paths: Dict[str, str], models_folder: str, output_root: str) -> str` — whole run → CSV + input record, prints validation; returns CSV path.
 
 ## plot.py  [script]
-Plot sibling-model agreement from `reevaluate.py` CSVs. Run: `python src/workflows/adversarial/plot.py [--csv PATH ...] [--example-genes ID ...] [--output-format pdf] [--min-fitness-range 0.0]`; figures written next to each CSV. Imports constants/helpers from `reevaluate.py`. Sets the `Agg` backend at import. Panel functions are imported by `paper_plots/supplementary_plots_mpl.py` (fig S3).
+Plot sibling-model agreement from `reevaluate.py` CSVs. Run: `python src/workflows/adversarial/plot.py [--csv PATH ...] [--example-genes ID ...] [--output-format pdf] [--min-fitness-range 0.0]`; figures written next to each CSV. Imports constants/helpers from `reevaluate.py`. Sets the `Agg` backend at import. Panel functions are imported by `paper_plots/supplementary_plots_mpl.py` (fig S6).
 
 - `REFERENCE_COLOR = "#c0392b"`, `OTHERS_COLOR = "#2f4f4f"` — default line/band colours; `NORMALIZED_PREFIX = "normalized_"`, `NORMALIZED_FITNESS_COLUMN`, `EXPANDED_COLUMN = "is_expanded"`, `GAP_COLUMN = "mean_normalized_gap"`, `NUMBER_OF_EXAMPLE_GENES = 3`.
 - `default_csv_paths() -> List[str]` — CSV paths `reevaluate.py` writes with its defaults.

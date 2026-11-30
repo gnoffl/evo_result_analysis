@@ -40,6 +40,7 @@ genuinely reusable (not workflow glue). Private `_helpers` are not indexed.
 | workflows/mutation_distribution_analysis | Null model: random baseline sequences with matched SNP counts (conditional-Poisson sampler), scored by deepCRE | [workflows-mutation_distribution_analysis.md](workflows-mutation_distribution_analysis.md) |
 | workflows/mutation_distance_analysis | Inter-mutation distances vs random null (KS, Wasserstein) | [workflows-mutation_distance_analysis.md](workflows-mutation_distance_analysis.md) |
 | workflows/mutation_epistasis | Single + pairwise effects of the endpoint mutations on the reference (additivity / epistasis), GOF/LOF single runs | [workflows-mutation_epistasis.md](workflows-mutation_epistasis.md) |
+| workflows/analysis_julian | Calculations for supplementary fig S2 (SSR composition shift: GC, JSD to native composition) + check against Julian's original code | [workflows-analysis_julian.md](workflows-analysis_julian.md) |
 | workflows/adversarial | Rescore fronts with sibling MSR models (adversarial check) + plots | [workflows-adversarial.md](workflows-adversarial.md) |
 | workflows/compare_reruns | Compare two runs on shared genes (fitness, mutation overlap, paired Wilcoxon) | [workflows-compare_reruns.md](workflows-compare_reruns.md) |
 | workflows/hoffie | Hoffie-lab maize plasmid constructs (mostly hardcoded scripts) | [workflows-hoffie.md](workflows-hoffie.md) |
@@ -111,7 +112,7 @@ Paths are relative to `src/`. ⚠ marks a caveat explained in the detail file.
 - Save a figure: `analysis/motives/analyze_peaks.save_figure` (see DUPLICATES.md)
 - deepCIS signal track on an ax: `analysis/motives/deepcis_visualize._plot_gene_tf` (private name, used by paper_plots)
 - Average normalized front, half-max histogram, start-vs-final scatter (ax-injectable): `simple_result_stats.show_average_pareto_front`, `hist_half_max_mutations`, `draw_visualize_start_vs_max_fitness_by_mutations`
-- Nucleotide colours / stacked bars / rolling position plot: `analyze_mutations.COLORS`, `plot_dict_as_stacked_bars`, `make_line_plot_rolling_window` (⚠ TTS tick at 2000)
+- Nucleotide colours / stacked bars / rolling position plot: `analyze_mutations.COLORS`, `plot_dict_as_stacked_bars`, `make_line_plot_rolling_window` (⚠ TTS tick at 2000); curves as arrays: `rolling_window_curves`
 - Box outline recolouring: `evo_alg_pooled_plots/benchmarks/runtime_benchmark_plot.color_box_outlines`; gradient colours: `example_gene_pareto.sample_gradient_colors`
 
 ### STARR-seq
