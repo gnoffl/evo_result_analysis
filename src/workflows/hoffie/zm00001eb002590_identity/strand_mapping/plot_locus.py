@@ -88,5 +88,31 @@ def plot_locus(locus_dir: str, output_path: str) -> None:
     plt.close(figure)
 
 
+def plot_rnaseq_zoom(locus_dir: str, output_path: str, start: int, end: int) -> None:
+    """Gene models and RNA-seq depth per RNA strand (+ up, - down), restricted to chr1:`start`-`end`."""
+    models = load_gene_models(os.path.join(locus_dir, "window.gtf"))
+    depth = pd.read_csv(os.path.join(locus_dir, "rnaseq_depth.tsv"), sep="\t")
+    depth = depth[(depth["position"] >= start) & (depth["position"] <= end)]
+
+    figure, axes = plt.subplots(2, 1, figsize=(10, 6), sharex=True, gridspec_kw={"height_ratios": [1, 1.5]})
+    plot_gene_models(axes[0], models)
+    axes[1].fill_between(depth["position"], depth["depth_from_plus"], color=STRAND_COLORS["+"], step="mid",
+                         label="RNA from + strand (expansin orientation)")
+    axes[1].fill_between(depth["position"], -depth["depth_from_minus"], color=STRAND_COLORS["-"], step="mid",
+                         label="RNA from - strand (002590 orientation)")
+    axes[1].axhline(0, color="grey", lw=0.5)
+    axes[1].set_ylabel("RNA-seq depth\n(+ up, - down)")
+    axes[1].legend(fontsize=7)
+    axes[1].set_xlim(start, end)
+    axes[1].ticklabel_format(axis="x", style="plain", useOffset=False)
+    axes[1].set_xlabel("chromosome 1 position (bp), B73 v5")
+    figure.tight_layout()
+    figure.savefig(output_path, dpi=200)
+    plt.close(figure)
+
+
 if __name__ == "__main__":
-    plot_locus(sys.argv[1], sys.argv[2])
+    if len(sys.argv) == 5:
+        plot_rnaseq_zoom(sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+    else:
+        plot_locus(sys.argv[1], sys.argv[2])

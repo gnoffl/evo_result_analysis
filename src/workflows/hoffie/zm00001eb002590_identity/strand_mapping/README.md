@@ -37,6 +37,9 @@ conda run -n deepCREshap python -m workflows.hoffie.zm00001eb002590_identity.str
     src/workflows/hoffie/zm00001eb002590_identity/strand_mapping/data/locus locus.png
 ```
 
+Appending `<start> <end>` instead plots only gene models and per-strand RNA-seq depth in that range, e.g.
+`... data/locus locus_rnaseq_zoom.png 7298700 7301750`.
+
 ## Tested
 
 On the laptop with chr1:1-7,400,000 as genome, the first 39,000 RNA-seq pairs and 100,000 small RNA reads, plus

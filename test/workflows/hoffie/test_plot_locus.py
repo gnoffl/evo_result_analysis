@@ -4,8 +4,8 @@ import unittest
 
 import pandas as pd
 
-from workflows.hoffie.zm00001eb002590_identity.strand_mapping.plot_locus import (load_gene_models, srna_coverage,
-                                                                                  srna_length_counts)
+from workflows.hoffie.zm00001eb002590_identity.strand_mapping.plot_locus import (load_gene_models, plot_rnaseq_zoom,
+                                                                                  srna_coverage, srna_length_counts)
 
 
 def srna_table(rows: list) -> pd.DataFrame:
@@ -47,6 +47,19 @@ class TestSrnaLengthCounts(unittest.TestCase):
         self.assertEqual(counts.loc[21, "+"], 2)
         self.assertEqual(counts.loc[24, "-"], 0)
         self.assertEqual(counts.columns.tolist(), ["+", "-"])
+
+
+class TestPlotRnaseqZoom(unittest.TestCase):
+    def test_writes_figure(self) -> None:
+        gtf_line = '1\tsrc\texon\t10\t20\t.\t+\t.\tgene_id "g1"; transcript_id "g1_T001";'
+        depth = pd.DataFrame({"position": range(1, 31), "depth_from_plus": 1, "depth_from_minus": 2})
+        with tempfile.TemporaryDirectory() as directory:
+            with open(os.path.join(directory, "window.gtf"), "w") as handle:
+                handle.write(gtf_line + "\n")
+            depth.to_csv(os.path.join(directory, "rnaseq_depth.tsv"), sep="\t", index=False)
+            output_path = os.path.join(directory, "zoom.png")
+            plot_rnaseq_zoom(directory, output_path, 5, 25)
+            self.assertTrue(os.path.getsize(output_path) > 0)
 
 
 if __name__ == "__main__":
