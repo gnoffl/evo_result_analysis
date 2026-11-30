@@ -8,6 +8,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.colors import to_hex, to_rgba  # noqa: E402
 
@@ -252,6 +253,28 @@ class PlotScalingFitTest(unittest.TestCase):
         legend_texts = [text.get_text() for text in ax.get_legend().get_texts()]
         self.assertTrue(any("exponent" in text for text in legend_texts))
         plt.close(ax.get_figure())
+
+    def test_marker_and_linestyle_reach_points_and_lines(self) -> None:
+        # Arrange
+        frame = make_sweep_frame()
+        fits = {
+            str(regime): fit_log_log_scaling(
+                group["n_evaluations"], group["algorithm_seconds"]
+            )
+            for regime, group in frame.groupby("regime")
+        }
+        _, reference_ax = plt.subplots()
+        reference_ax.scatter([1], [1], marker="^")
+        triangle_path = reference_ax.collections[0].get_paths()[0]
+        # Act
+        ax = plot_scaling_fit(frame, fits=fits, marker="^", linestyle="--")
+        # Assert
+        self.assertEqual({line.get_linestyle() for line in ax.lines}, {"--"})
+        for collection in ax.collections:
+            np.testing.assert_allclose(
+                collection.get_paths()[0].vertices, triangle_path.vertices
+            )
+        plt.close("all")
 
     def test_level_without_fit_gets_points_but_no_line(self) -> None:
         # Arrange

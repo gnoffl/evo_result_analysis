@@ -39,9 +39,12 @@ from workflows.evo_alg_pooled_plots.benchmarks.runtime_benchmark_calc import (
     GPU_CONTENTION_CAVEAT,
     MIXED_HARDWARE_DEVICE_FOLDERS,
     MIXED_HARDWARE_ROOT,
+    PIVOT_GENERATIONS,
+    PIVOT_POPULATION_SIZE,
     SAME_HARDWARE_DEVICE_FOLDERS,
     SAME_HARDWARE_ROOT,
     RUNTIME_COLUMN,
+    add_pivot_to_generation_sweep,
     check_expected_cells,
     find_non_monotonic_curves,
     fit_log_log_scaling,
@@ -73,10 +76,6 @@ else:
     OUTPUT_DIR = Path(__file__).parent / "benchmarks_same_hardware"
 
 FMT = "png"
-
-# Pivot of the genetic-algorithm sweep: the cell all other cells vary away from.
-PIVOT_POPULATION_SIZE = 100
-PIVOT_GENERATIONS = 1000
 
 # Only the mixed-hardware GPU cells shared their devices; the same-hardware ones ran
 # alone, so their titles must not claim contention.
@@ -157,10 +156,11 @@ def write_tables(runtimes: pd.DataFrame, output_dir: Path) -> None:
     check_expected_cells(runtimes).to_csv(
         output_dir / "cell_completeness.csv", index=False
     )
-    summarize_runtimes(runtimes).to_csv(
+    sweeps = add_pivot_to_generation_sweep(runtimes)
+    summarize_runtimes(sweeps).to_csv(
         output_dir / "runtime_summary.csv", index=False
     )
-    cost_sweeps = cost_sweep_rows(runtimes)
+    cost_sweeps = cost_sweep_rows(sweeps)
     fits = fit_sweep_scaling(cost_sweeps)
     fits.to_csv(output_dir / "scaling_fits.csv", index=False)
     flag_poor_power_law_fits(fits).to_csv(
@@ -185,7 +185,7 @@ def print_fit_diagnostics(runtimes: pd.DataFrame) -> None:
     Args:
         runtimes: Tidy frame from ``load_benchmark_runtimes``.
     """
-    cost_sweeps = cost_sweep_rows(runtimes)
+    cost_sweeps = cost_sweep_rows(add_pivot_to_generation_sweep(runtimes))
     non_monotonic = find_non_monotonic_curves(cost_sweeps)
     if not non_monotonic.empty:
         print("\nRuntime falls as the swept parameter grows in these steps:")
@@ -298,9 +298,8 @@ def plot_device_figures(runtimes: pd.DataFrame, output_dir: Path, device: str) -
     suffix = device_title_suffix(device)
     stem_device = device.lower()
 
-    genetic = runtimes[
-        (runtimes["algorithm"] == "ga") & (runtimes["device"] == device)
-    ]
+    sweeps = add_pivot_to_generation_sweep(runtimes)
+    genetic = sweeps[(sweeps["algorithm"] == "ga") & (sweeps["device"] == device)]
     for swept_parameter in ("population_size", "number_of_generations"):
         plot_sweep(
             genetic[genetic["swept_parameter"] == swept_parameter],
