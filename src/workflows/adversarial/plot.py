@@ -4,6 +4,7 @@ Reads the CSV files written by ``reevaluate.py`` and produces, per evolution run
 
 * ``pooled.pdf`` -- all genes pooled after per gene normalization, showing the
   optimization model's Pareto front against the spread of the other models.
+* ``per_model.pdf`` -- one median-over-genes line per other model.
 * ``examples.pdf`` -- three individual genes with raw, unnormalized predictions.
 
 See PLAN.md in this folder for the rationale behind the decisions taken here.
@@ -11,6 +12,7 @@ See PLAN.md in this folder for the rationale behind the decisions taken here.
 
 import argparse
 import os
+import re
 import warnings
 from typing import Dict, List, Optional, Tuple
 
@@ -41,6 +43,9 @@ EXPANDED_COLUMN = "is_expanded"
 REFERENCE_COLOR = "#c0392b"
 OTHERS_COLOR = "#2f4f4f"
 POOLED_FILE_NAME = "pooled"
+PER_MODEL_FILE_NAME = "per_model"
+# Every curve has flattened out well before this mutation count in both runs.
+POOLED_MAX_MUTATION_COUNT = 50
 EXAMPLES_FILE_NAME = "examples"
 GAP_COLUMN = "mean_normalized_gap"
 GAP_FILE_NAME = f"{GAP_COLUMN}.csv"
@@ -319,7 +324,7 @@ def draw_front_with_spread(
         linewidth=2.0,
     )[0]
     axes.set_xlabel("number of mutations")
-    minimum_maximum_handles = (
+    minimum_maximum_handles: List[Artist] = (
         [
             Patch(
                 facecolor=others_color,
@@ -491,12 +496,11 @@ def draw_example_panel(
     )
 
 
-def plot_pooled(prepared: pd.DataFrame, run_name: str, output_folder: str, output_format: str) -> str:
-    """Plot all genes pooled, using the per gene normalized values.
+def plot_pooled(prepared: pd.DataFrame, output_folder: str, output_format: str) -> str:
+    """Plot all genes pooled, using the per gene normalized values, without min-max band.
 
     Args:
         prepared: Table as returned by ``prepare_predictions``.
-        run_name: Name of the evolution run, used as the figure title.
         output_folder: Folder to write the figure to.
         output_format: File extension of the figure.
 
@@ -504,15 +508,68 @@ def plot_pooled(prepared: pd.DataFrame, run_name: str, output_folder: str, outpu
         Path to the written figure.
     """
     figure, axes = plt.subplots(figsize=(7.0, 4.5))
-    legend_handles = draw_pooled_panel(axes, prepared)
-    number_of_genes = prepared["gene_id"].nunique()
-    axes.set_title(
-        f"{run_name}\n{number_of_genes} genes, per gene normalized to the "
-        "optimization model's range"
-    )
+    legend_handles = draw_pooled_panel(axes, prepared, show_min_max=False)
+    axes.set_xlim(0, POOLED_MAX_MUTATION_COUNT)
     axes.legend(handles=legend_handles, loc="best", fontsize="small", frameon=False)
     figure.tight_layout()
     output_path = os.path.join(output_folder, f"{POOLED_FILE_NAME}.{output_format}")
+    figure.savefig(output_path)
+    plt.close(figure)
+    return output_path
+
+
+def species_name(prediction_column: str) -> str:
+    """Extract the species (e.g. ``Z_mays``) from an MSR prediction column name.
+
+    Returns the column without its prediction prefix if no species is found.
+    """
+    match = re.search(r"_([A-Z]_[a-z]+)_msr_", prediction_column)
+    if match:
+        return match.group(1)
+    return prediction_column[len(PREDICTION_COLUMN_PREFIX):]
+
+
+def summarize_per_model(prepared: pd.DataFrame) -> pd.DataFrame:
+    """Median over genes of every other model's normalized prediction per mutation count.
+
+    Returns:
+        Table indexed by mutation count, one column per other model named by species,
+        ordered by increasing mean absolute distance to the optimization model's median.
+    """
+    other_columns = get_other_model_columns(prepared)
+    normalized_columns = [f"{NORMALIZED_PREFIX}{column}" for column in other_columns]
+    medians = prepared.groupby("mutation_count")[normalized_columns].median()
+    medians.columns = [species_name(column) for column in other_columns]
+    reference = prepared.groupby("mutation_count")[NORMALIZED_FITNESS_COLUMN].median()
+    distance = medians.sub(reference, axis=0).abs().to_numpy().mean(axis=0)
+    return medians.iloc[:, np.argsort(distance, kind="stable")]
+
+
+def plot_per_model(prepared: pd.DataFrame, output_folder: str, output_format: str) -> str:
+    """Plot one median line per other model against the optimization model's median.
+
+    Returns:
+        Path to the written figure.
+    """
+    medians = summarize_per_model(prepared)
+    reference = prepared.groupby("mutation_count")[NORMALIZED_FITNESS_COLUMN].median()
+    colors = plt.get_cmap("viridis")(np.linspace(0.0, 0.9, medians.shape[1]))
+    figure, axes = plt.subplots(figsize=(7.0, 4.5))
+    for species, color in zip(medians.columns, colors):
+        axes.plot(medians.index, medians[species], color=color, linewidth=1.0, label=species)
+    axes.plot(
+        reference.index,
+        reference.to_numpy(),
+        color=REFERENCE_COLOR,
+        linewidth=2.0,
+        label="optimization model",
+    )
+    axes.set_xlim(0, POOLED_MAX_MUTATION_COUNT)
+    axes.set_xlabel("number of mutations")
+    axes.set_ylabel("normalized prediction (median over genes)")
+    axes.legend(loc="best", fontsize="x-small", frameon=False)
+    figure.tight_layout()
+    output_path = os.path.join(output_folder, f"{PER_MODEL_FILE_NAME}.{output_format}")
     figure.savefig(output_path)
     plt.close(figure)
     return output_path
@@ -650,7 +707,8 @@ def plot_csv(
     gap_path = os.path.join(output_folder, GAP_FILE_NAME)
     gaps = compute_mean_normalized_gap(prepared)
     gaps.rename(GAP_COLUMN).to_csv(gap_path)
-    pooled_path = plot_pooled(prepared, run_name, output_folder, output_format)
+    pooled_path = plot_pooled(prepared, output_folder, output_format)
+    per_model_path = plot_per_model(prepared, output_folder, output_format)
     examples_path, plotted_genes = plot_examples(
         prepared, run_name, output_folder, output_format, example_genes
     )
@@ -662,9 +720,11 @@ def plot_csv(
     )
     print(f"  {gap_path}")
     print(f"  {pooled_path}")
+    print(f"  {per_model_path}")
     print(f"  {examples_path} ({', '.join(plotted_genes)})")
     return {
         POOLED_FILE_NAME: pooled_path,
+        PER_MODEL_FILE_NAME: per_model_path,
         EXAMPLES_FILE_NAME: examples_path,
         GAP_FILE_NAME: gap_path,
     }
