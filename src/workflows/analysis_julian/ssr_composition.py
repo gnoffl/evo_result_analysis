@@ -1,7 +1,8 @@
-"""Nucleotide-composition shift of SSR-optimized genes (from Julian's analysis), for supplementary figure S5.
+"""Nucleotide-composition shift of SSR-optimized genes (from Julian's analysis), for supplementary figure S2.
 
 Per gene the max-fitness sequence of the final Pareto front is used. A species'
-"native" composition is the pooled composition of its unmutated genes.
+"native" composition is the pooled composition of all its annotated genes, extracted
+in the same frame by extract_native_genomes.sh.
 """
 
 from typing import Dict, List
@@ -73,12 +74,27 @@ def jsd_before_after(before: np.ndarray, after: np.ndarray, native: np.ndarray, 
     return {key: [float(observed[i]), float(low[i]), float(high[i])] for i, key in enumerate(["before", "after", "delta"])}
 
 
-def jsd_noise_floor(native_one_hot: np.ndarray, n_splits: int, rng: np.random.Generator) -> float:
-    """Mean JSD between the profiles of two random halves of a native gene set."""
-    half = len(native_one_hot) // 2
-    values = []
-    for _ in range(n_splits):
-        idx = rng.permutation(len(native_one_hot))
-        values.append(jsd(profile_from_counts(native_one_hot[idx[:half]].sum(axis=0)),
-                          profile_from_counts(native_one_hot[idx[half:]].sum(axis=0))))
-    return float(np.mean(values))
+def load_native_sequences(path: str) -> np.ndarray:
+    """ASCII codes of all sequences of an extract_sequences FASTA, shape (n_genes, length)."""
+    with open(path) as f:
+        sequences = f.read().splitlines()[1::2]
+    return np.frombuffer("".join(sequences).encode(), dtype=np.uint8).reshape(len(sequences), -1)
+
+
+def base_counts(sequences: np.ndarray) -> np.ndarray:
+    """A/C/G/T counts per position summed over genes, shape (length, 4), from (n_genes, length) ASCII codes."""
+    return np.stack([(sequences == ord(base)).sum(axis=0) for base in "ACGT"], axis=1)
+
+
+def jsd_null(native: np.ndarray, native_profile: np.ndarray, n_genes: int, n_draws: int,
+             rng: np.random.Generator) -> float:
+    """Mean JSD to the native profile of n_genes native genes drawn without replacement.
+
+    Args:
+        native: (n_native_genes, length) ASCII codes, as from load_native_sequences.
+        native_profile: profile of all native genes, (length - WINDOW_SIZE + 1, 4).
+    """
+    return float(np.mean([
+        jsd(profile_from_counts(base_counts(native[rng.choice(len(native), n_genes, replace=False)])), native_profile)
+        for _ in range(n_draws)
+    ]))
