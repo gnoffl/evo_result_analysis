@@ -20,8 +20,14 @@ import pandas as pd
 from matplotlib.artist import Artist
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
-from matplotlib.ticker import NullLocator
+from matplotlib.markers import MarkerStyle
+from matplotlib.ticker import MaxNLocator, NullLocator
 
+from analysis.mutations.analyze_mutations import (
+    COLORS,
+    calculate_positional_nucleotide_change,
+    make_line_plot_rolling_window,
+)
 from workflows.adversarial.plot import (
     draw_example_panel,
     draw_pooled_panel,
@@ -32,15 +38,28 @@ from workflows.adversarial.reevaluate import (
     CSV_FILE_NAME as ADVERSARIAL_CSV_FILE_NAME,
     clean_gene_id,
 )
+from workflows.analysis_julian.ssr_composition import (
+    WINDOW_SIZE,
+    base_counts,
+    gc,
+    jsd_before_after,
+    jsd_null,
+    load_native_sequences,
+    load_sequences,
+    one_hot,
+    profile_from_counts,
+)
 from workflows.evo_alg_pooled_plots.benchmarks.runtime_benchmark_calc import (
-    MIXED_HARDWARE_DEVICE_FOLDERS,
-    MIXED_HARDWARE_ROOT,
     RUNTIME_COLUMN,
+    SAME_HARDWARE_DEVICE_FOLDERS,
+    SAME_HARDWARE_ROOT,
     ScalingFit,
+    add_pivot_to_generation_sweep,
     fit_log_log_scaling,
     load_benchmark_runtimes,
 )
 from workflows.evo_alg_pooled_plots.benchmarks.runtime_benchmark_plot import (
+    DEVICE_ORDER,
     REGIME_ORDER,
     SWEPT_PARAMETER_LABELS,
     plot_scaling_fit,
@@ -72,9 +91,13 @@ from workflows.paper_plots.style import (
     panel_label,
     publication_style,
     save_publication_figure,
+    sync_axis_limits,
 )
 
 OUTPUT_DIR = "src/workflows/paper_plots/figures/supplements"
+
+
+# ==================================== figure S3 =====================================
 
 # Significance cutoff for keeping a TF family in the figure: a TF is shown when
 # its paired ara max-vs-min contrast reaches at least the * tier. Figure 3G uses
@@ -247,8 +270,8 @@ def _draw_mut5_tf_heatmap(ax: plt.Axes, colorbar_ax: plt.Axes) -> None:
         )
 
 
-def _populate_fig_s1(fig: Figure) -> None:
-    """Draw supplementary figure S1 (single panel) onto ``fig``.
+def _populate_fig_s3(fig: Figure) -> None:
+    """Draw supplementary figure S3 (single panel) onto ``fig``.
 
     Must be called inside a :func:`publication_style` context.
 
@@ -261,8 +284,8 @@ def _populate_fig_s1(fig: Figure) -> None:
     _draw_mut5_tf_heatmap(heatmap_ax, colorbar_ax)
 
 
-def fig_s1() -> None:
-    """Compose supplementary figure S1: TF binding change at a 5-mutation budget.
+def fig_s3() -> None:
+    """Compose supplementary figure S3: TF binding change at a 5-mutation budget.
 
     The four-run per-gene TF diff heatmap from the dedicated 5-mutation deepCIS
     rerun, restricted to the TF families whose paired ara max-vs-min contrast is
@@ -273,27 +296,34 @@ def fig_s1() -> None:
         fig = plt.figure(
             figsize=figure_size_inches(DOUBLE_COLUMN_MM, 75.0), layout="constrained"
         )
-        _populate_fig_s1(fig)
+        _populate_fig_s3(fig)
         os.makedirs(OUTPUT_DIR, exist_ok=True)
         save_publication_figure(
-            fig, os.path.join(OUTPUT_DIR, "figS1_tf_comparison_mut5.svg")
+            fig, os.path.join(OUTPUT_DIR, "figS3_tf_comparison_mut5.svg")
         )
         plt.close(fig)
 
 
-# Supplementary figure S2: runtime scaling of the two optimizers on CPU. GPU cells
-# of the benchmark shared devices, so their wall times are contended upper bounds
-# and are left out of the figure entirely.
-_BENCHMARK_DEVICE = "CPU"
+# ==================================== figure S4 =====================================
 
-# Panels of figure S2: (algorithm, swept config field, panel title). The genetic
-# algorithm's two cost drivers are the population size and the generation count;
-# the greedy algorithm's only one is the mutation cap, which is its step count.
+# Supplementary figure S4: runtime of the evolutionary algorithm on CPU and GPU, from
+# the same-hardware benchmark (one uncontended job per device).
+
+# Scaling panels of figure S4: (algorithm, swept config field, panel title), the
+# genetic algorithm's two cost drivers, population size and generation count.
 _RUNTIME_PANELS: List[Tuple[str, str, str]] = [
     ("ga", "population_size", "Evolutionary algorithm"),
     ("ga", "number_of_generations", "Evolutionary algorithm"),
-    ("greedy", "max_number_mutations", "Greedy algorithm"),
 ]
+
+# Mutation-cap control: the lifted-cap cell (cap 2999) and the cell with the same
+# population size (100), generation count (1000) and regime but the default cap 90.
+# Both ran the same 30 sequences, so they are compared sequence by sequence.
+_CAP_CONTROL_LABEL = "maxmut2999"
+_CAP_REFERENCE_LABEL = "pop100"
+_CAP_CONTROL_REGIME = "unconstrained"
+_STRIP_JITTER = 0.15
+_STRIP_SEED = 0
 
 # Regime colours taken from the magma colour map, at a dark and a light sample far
 # enough apart to stay distinguishable in greyscale as well as in colour.
@@ -302,9 +332,21 @@ _REGIME_COLORS: Dict[str, str] = {
     "natural": "#f9795d",
 }
 
-# Placement of the R² label at the right end of a fit line: an offset in points, and
-# the factor the x axis is widened by to make room for the labels.
-_FIT_LABEL_OFFSET_POINTS = (4.0, 2.0)
+# Device styles: (point marker, fit line style). Colour already encodes the regime,
+# so the device is told apart by shape; GPU runs sit about two decades below CPU.
+_DEVICE_STYLES: Dict[str, Tuple[str, str]] = {
+    "CPU": ("o", "-"),
+    "GPU": ("^", "--"),
+}
+
+# Placement of the R² label at the right end of a fit line: an offset in points per
+# regime, unconstrained shifted up and natural down so that labels of nearly
+# coinciding lines do not overlap, and the factor the x axis is widened by to make
+# room for the labels.
+_FIT_LABEL_OFFSET_POINTS: Dict[str, Tuple[float, float]] = {
+    "unconstrained": (4.0, 4.0),
+    "natural": (4.0, -4.0),
+}
 _FIT_LABEL_FONTSIZE = 6.0
 _X_AXIS_HEADROOM = 1.9
 
@@ -312,18 +354,9 @@ _X_AXIS_HEADROOM = 1.9
 _PANEL_LABEL_X = -0.22
 
 
-def _cpu_benchmark_runtimes() -> pd.DataFrame:
-    """Load the benchmark timings and keep the CPU rows.
-
-    Read from the mixed-hardware tree: it is the only one with CPU cells.
-
-    Returns:
-        Tidy runtime frame restricted to ``device == "CPU"``.
-    """
-    runtimes = load_benchmark_runtimes(
-        MIXED_HARDWARE_ROOT, MIXED_HARDWARE_DEVICE_FOLDERS
-    )
-    return pd.DataFrame(runtimes[runtimes["device"] == _BENCHMARK_DEVICE])
+def _benchmark_runtimes() -> pd.DataFrame:
+    """Load the CPU and GPU timings of the same-hardware benchmark tree."""
+    return load_benchmark_runtimes(SAME_HARDWARE_ROOT, SAME_HARDWARE_DEVICE_FOLDERS)
 
 
 def _regime_scaling_fits(panel_runtimes: pd.DataFrame) -> Dict[str, ScalingFit]:
@@ -373,16 +406,13 @@ def _label_fit_lines(
         ax.annotate(
             f"R² {fit.r_squared:.2f}",
             xy=(x_end, fit.coefficient * x_end**fit.exponent),
-            xytext=_FIT_LABEL_OFFSET_POINTS,
+            xytext=_FIT_LABEL_OFFSET_POINTS[regime],
             textcoords="offset points",
             color=_REGIME_COLORS[regime],
             fontsize=_FIT_LABEL_FONTSIZE,
             va="center",
             ha="left",
         )
-    # The labels sit outside the data range, so the axis is widened to hold them.
-    left, right = ax.get_xlim()
-    ax.set_xlim(left, right * _X_AXIS_HEADROOM)
 
 
 def _set_sweep_ticks(ax: plt.Axes, swept_values: np.ndarray) -> None:
@@ -409,16 +439,16 @@ def _draw_runtime_scaling_panel(
     swept_parameter: str,
     title: str,
 ) -> None:
-    """Draw one CPU runtime-scaling panel of figure S2.
+    """Draw one runtime-scaling panel of figure S4, CPU and GPU on the same axes.
 
     Each of the 30 benchmark sequences of every sweep level is a point, coloured by
-    mutation regime, on log-log axes; the fitted power law of a regime is drawn as
-    a line whose goodness of fit is written next to its right end
-    panel. The regime legend is shared by the whole figure, so no panel draws one.
+    mutation regime and shaped by device, on log-log axes; the fitted power law of
+    each (device, regime) is drawn as a line whose goodness of fit is written next
+    to its right end. The legend is shared by the whole figure, so no panel draws one.
 
     Args:
         ax: Axes to draw onto.
-        runtimes: CPU runtime frame from :func:`_cpu_benchmark_runtimes`.
+        runtimes: Runtime frame from :func:`_benchmark_runtimes`.
         algorithm: Algorithm to select, ``"ga"`` or ``"greedy"``.
         swept_parameter: Config field on the x axis.
         title: Panel title.
@@ -435,97 +465,189 @@ def _draw_runtime_scaling_panel(
     )
     if panel_runtimes.empty:
         raise ValueError(
-            f"No CPU benchmark rows for algorithm {algorithm!r} and swept "
+            f"No benchmark rows for algorithm {algorithm!r} and swept "
             f"parameter {swept_parameter!r}"
         )
-    fits = _regime_scaling_fits(panel_runtimes)
-    plot_scaling_fit(
-        panel_runtimes,
-        fits=fits,
-        x_column="swept_value",
-        hue_column="regime",
-        palette=_REGIME_COLORS,
-        show_legend=False,
-        show_title=True,
-        title=title,
-        xlabel=SWEPT_PARAMETER_LABELS.get(swept_parameter, swept_parameter),
-        ax=ax,
-    )
+    for device in DEVICE_ORDER:
+        device_runtimes = pd.DataFrame(
+            panel_runtimes[panel_runtimes["device"] == device]
+        )
+        if device_runtimes.empty:
+            raise ValueError(
+                f"No {device} benchmark rows for algorithm {algorithm!r} and swept "
+                f"parameter {swept_parameter!r}"
+            )
+        marker, linestyle = _DEVICE_STYLES[device]
+        fits = _regime_scaling_fits(device_runtimes)
+        plot_scaling_fit(
+            device_runtimes,
+            fits=fits,
+            x_column="swept_value",
+            hue_column="regime",
+            palette=_REGIME_COLORS,
+            show_legend=False,
+            show_title=True,
+            title=title,
+            xlabel=SWEPT_PARAMETER_LABELS.get(swept_parameter, swept_parameter),
+            ax=ax,
+            marker=marker,
+            linestyle=linestyle,
+        )
+        _label_fit_lines(ax, device_runtimes, fits)
     _set_sweep_ticks(ax, panel_runtimes["swept_value"].to_numpy())
-    _label_fit_lines(ax, panel_runtimes, fits)
+    # The R² labels sit outside the data range, so the axis is widened to hold them.
+    left, right = ax.get_xlim()
+    ax.set_xlim(left, right * _X_AXIS_HEADROOM)
 
 
-def _populate_fig_s2(fig: Figure) -> None:
-    """Draw supplementary figure S2 (three panels in one row) onto ``fig``.
+def _cap_control_ratios(runtimes: pd.DataFrame) -> pd.DataFrame:
+    """Per-sequence runtime ratio of the cap-2999 cell over its cap-90 twin.
+
+    Returns:
+        One row per (device, sequence_name) with the column ``ratio``.
+
+    Raises:
+        ValueError: If a sequence lacks its partner in the other cell.
+    """
+    cells = runtimes[
+        (runtimes["algorithm"] == "ga")
+        & (runtimes["regime"] == _CAP_CONTROL_REGIME)
+        & runtimes["label"].isin([_CAP_CONTROL_LABEL, _CAP_REFERENCE_LABEL])
+    ]
+    wide = cells.pivot(
+        index=["device", "sequence_name"], columns="label", values=RUNTIME_COLUMN
+    )
+    ratios = wide[_CAP_CONTROL_LABEL] / wide[_CAP_REFERENCE_LABEL]
+    if ratios.isna().any():
+        raise ValueError(
+            f"Unpaired sequences between {_CAP_CONTROL_LABEL} and "
+            f"{_CAP_REFERENCE_LABEL}: {list(ratios[ratios.isna()].index)}"
+        )
+    return ratios.rename("ratio").reset_index()
+
+
+def _draw_cap_control_panel(ax: plt.Axes, ratios: pd.DataFrame) -> None:
+    """Strip plot of the cap-control runtime ratios, one jittered column per device.
+
+    Args:
+        ax: Axes to draw onto.
+        ratios: Frame from :func:`_cap_control_ratios`.
+
+    Raises:
+        ValueError: If a device has no ratios.
+    """
+    generator = np.random.default_rng(_STRIP_SEED)
+    for position, device in enumerate(DEVICE_ORDER):
+        device_ratios = ratios.loc[ratios["device"] == device, "ratio"]
+        if device_ratios.empty:
+            raise ValueError(f"No {device} ratios for the mutation-cap control")
+        jitter = generator.uniform(-_STRIP_JITTER, _STRIP_JITTER, len(device_ratios))
+        ax.scatter(
+            position + jitter,
+            device_ratios,
+            s=8,
+            alpha=0.55,
+            color=_REGIME_COLORS[_CAP_CONTROL_REGIME],
+            marker=MarkerStyle(_DEVICE_STYLES[device][0]),
+        )
+    ax.axhline(1.0, color="0.45", linestyle=":", linewidth=0.8)
+    ax.set_xticks(range(len(DEVICE_ORDER)))
+    ax.set_xticklabels(DEVICE_ORDER)
+    ax.set_xlim(-0.6, len(DEVICE_ORDER) - 0.4)
+    ax.set_ylabel("Runtime ratio (cap 2999 / 90)")
+    ax.set_title("Mutation cap control")
+
+
+def _populate_fig_s4(fig: Figure) -> None:
+    """Draw supplementary figure S4 (three panels in one row) onto ``fig``.
 
     Must be called inside a :func:`publication_style` context.
 
     Args:
         fig: An (empty) figure to populate.
     """
-    runtimes = _cpu_benchmark_runtimes()
-    grid = fig.add_gridspec(nrows=1, ncols=len(_RUNTIME_PANELS))
+    runtimes = _benchmark_runtimes()
+    grid = fig.add_gridspec(nrows=1, ncols=len(_RUNTIME_PANELS) + 1)
     for index, (algorithm, swept_parameter, title) in enumerate(_RUNTIME_PANELS):
         ax = fig.add_subplot(grid[0, index])
-        _draw_runtime_scaling_panel(ax, runtimes, algorithm, swept_parameter, title)
+        _draw_runtime_scaling_panel(
+            ax, add_pivot_to_generation_sweep(runtimes), algorithm, swept_parameter, title
+        )
         if index > 0:
-            # The three panels share one quantity on the y axis, so labelling the
+            # The scaling panels share one quantity on the y axis, so labelling the
             # leftmost one is enough and keeps the panels wide.
             ax.set_ylabel("")
         panel_label(ax, "ABC"[index], x=_PANEL_LABEL_X)
+    cap_ax = fig.add_subplot(grid[0, len(_RUNTIME_PANELS)])
+    _draw_cap_control_panel(cap_ax, _cap_control_ratios(runtimes))
+    panel_label(cap_ax, "ABC"[len(_RUNTIME_PANELS)], x=_PANEL_LABEL_X)
+    # Regime is encoded by colour and device by marker and line style, so each gets
+    # its own entries: coloured squares for the regimes, black shapes for devices.
+    regime_handles = [
+        Line2D(
+            [],
+            [],
+            marker="s",
+            linestyle="",
+            color=_REGIME_COLORS[regime],
+            label=regime,
+            markersize=4,
+        )
+        for regime in REGIME_ORDER
+    ]
+    device_handles = [
+        Line2D(
+            [],
+            [],
+            marker=_DEVICE_STYLES[device][0],
+            linestyle=_DEVICE_STYLES[device][1],
+            color="black",
+            label=device,
+            markersize=3,
+        )
+        for device in DEVICE_ORDER
+    ]
     fig.legend(
-        handles=[
-            Line2D(
-                [],
-                [],
-                marker="o",
-                linestyle="-",
-                color=_REGIME_COLORS[regime],
-                label=regime,
-                markersize=3,
-            )
-            for regime in REGIME_ORDER
-        ],
-        title="Mutation regime",
+        handles=regime_handles + device_handles,
         loc="outside lower center",
-        ncol=len(REGIME_ORDER),
+        ncol=len(regime_handles) + len(device_handles),
         frameon=False,
     )
 
 
-def fig_s2() -> None:
-    """Compose supplementary figure S2: CPU runtime scaling of both optimizers.
+def fig_s4() -> None:
+    """Compose supplementary figure S4: CPU and GPU runtime of the evolutionary algorithm.
 
-    Panel A and B give the two cost drivers of the genetic algorithm, the
-    population size and the number of generations; panel C gives the greedy
-    algorithm's mutation cap, which is its number of optimization steps. Only CPU
-    measurements are shown: the GPU cells of the benchmark shared devices between
-    15 concurrent tasks, so their wall times are contended upper bounds.
+    Panel A and B give its two cost drivers, the population size and the number of
+    generations; panel C shows that lifting the mutation cap leaves the runtime
+    essentially unchanged.
     """
     with publication_style():
         fig = plt.figure(
             figsize=figure_size_inches(DOUBLE_COLUMN_MM, 65.0), layout="constrained"
         )
-        _populate_fig_s2(fig)
+        _populate_fig_s4(fig)
         os.makedirs(OUTPUT_DIR, exist_ok=True)
         save_publication_figure(
-            fig, os.path.join(OUTPUT_DIR, "figS2_runtime_scaling.svg")
+            fig, os.path.join(OUTPUT_DIR, "figS4_runtime_scaling.svg")
         )
         plt.close(fig)
 
 
-# Supplementary figure S3: the adversarial re-evaluation of both GOF/LOF runs.
+# ==================================== figure S6 =====================================
+
+# Supplementary figure S6: the adversarial re-evaluation of both GOF/LOF runs.
 # The re-evaluation CSVs written by ``workflows.adversarial.reevaluate``; each
 # folder name encodes the evolution run and the model set it was re-scored with.
 _ADVERSARIAL_OUTPUT_ROOT = "src/workflows/adversarial/outputs"
 _ADVERSARIAL_RUNS: List[Tuple[str, str]] = [
     (
         "GOF_single_mutation_251009_121226_109368__MSR_models_M0X0.75",
-        "Gain of function",
+        "upregulation targets",
     ),
     (
         "LOF_single_mutation_251020_180028_564570__MSR_models_M0X0.75",
-        "Loss of function",
+        "downregulation targets",
     ),
 ]
 
@@ -553,7 +675,7 @@ _ADVERSARIAL_OTHERS_COLOR = "#f9795d"
 
 # Panel labels sit left of the y axis; the row identifier sits further out still.
 _ADVERSARIAL_PANEL_LABEL_X = -0.30
-_ROW_LABEL_X = -0.46
+_ROW_LABEL_X = -0.55
 
 
 def _load_adversarial_run(run_folder: str) -> pd.DataFrame:
@@ -625,8 +747,8 @@ def _draw_adversarial_row(
     return legend_handles
 
 
-def _populate_fig_s3(fig: Figure) -> None:
-    """Draw supplementary figure S3 (two runs by four panels) onto ``fig``.
+def _populate_fig_s6(fig: Figure) -> None:
+    """Draw supplementary figure S6 (two runs by four panels) onto ``fig``.
 
     Must be called inside a :func:`publication_style` context.
 
@@ -667,8 +789,8 @@ def _populate_fig_s3(fig: Figure) -> None:
     )
 
 
-def fig_s3() -> None:
-    """Compose supplementary figure S3: sibling MSR models re-score the fronts.
+def fig_s6() -> None:
+    """Compose supplementary figure S6: sibling MSR models re-score the fronts.
 
     Every Pareto-front sequence of the gain-of-function and the loss-of-function
     run is re-scored with the 11 MSR models of the same training run that were not
@@ -682,20 +804,22 @@ def fig_s3() -> None:
         fig = plt.figure(
             figsize=figure_size_inches(DOUBLE_COLUMN_MM, 105.0), layout="constrained"
         )
-        _populate_fig_s3(fig)
+        _populate_fig_s6(fig)
         os.makedirs(OUTPUT_DIR, exist_ok=True)
         save_publication_figure(
-            fig, os.path.join(OUTPUT_DIR, "figS3_adversarial_reevaluation.svg")
+            fig, os.path.join(OUTPUT_DIR, "figS6_adversarial_reevaluation.svg")
         )
         plt.close(fig)
 
 
-# Supplementary figure S4: figure 2 for Z. mays. Same keys as compose_plots_mpl's
+# ==================================== figure S1 =====================================
+
+# Supplementary figure S1: figure 2 for Z. mays. Same keys as compose_plots_mpl's
 # _FIG2_RUNS: raw evolution run folder for the Pareto fronts, stats JSON of
 # get_stats_per_gene for the scatter and the histogram.
 _ZEA_FIG2_RUNS: List[Dict[str, str]] = [
     {
-        "row_label": "maximization",
+        "row_label": "Maximization $\\it{Z.\\ mays}$",
         "y_label": "Maximum deepCRE prediction",
         "results_folder": (
             "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
@@ -709,7 +833,7 @@ _ZEA_FIG2_RUNS: List[Dict[str, str]] = [
         ),
     },
     {
-        "row_label": "minimization",
+        "row_label": "Minimization $\\it{Z.\\ mays}$",
         "y_label": "Minimum deepCRE prediction",
         "results_folder": (
             "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
@@ -725,29 +849,245 @@ _ZEA_FIG2_RUNS: List[Dict[str, str]] = [
 ]
 
 
-def fig_s4() -> None:
-    """Compose supplementary figure S4: figure 2 for the Z. mays runs.
+# Maximization (A. thaliana MSR model) of 100 random sequences plus four
+# homopolymers (3000 x A/T/C/G), shown as the top row of figure S1.
+_RANDOM_FIG2_RUN: Dict[str, str] = {
+    "row_label": "Maximization\nrandom sequences",
+    "y_label": "Maximum deepCRE prediction",
+    "results_folder": (
+        "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+        "paper_runs/single_mutation/"
+        "random_sequences_max_msr_single_260224_122135_065103"
+    ),
+    "stats_json": (
+        "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+        "paper_runs/single_mutation/random_max_msr_single/"
+        "stats_random_max_msr_single.json"
+    ),
+}
+# Poly-A, poly-T, poly-C and poly-G: they sit apart from the random sequences in
+# the scatter (start or final fitness), so they get their own marker.
+_HOMOPOLYMER_GENES = (
+    "random_sequence_100_260224_134612_314833",
+    "random_sequence_101_260224_134633_563364",
+    "random_sequence_102_260224_134640_396735",
+    "random_sequence_103_260224_134700_980695",
+)
+
+
+_BOLD_MATHTEXT = {
+    "mathtext.fontset": "custom",
+    "mathtext.it": "sans:italic:bold",
+    "mathtext.rm": "sans:bold",
+}
+
+
+def fig_s1() -> None:
+    """Compose supplementary figure S1: figure 2 for random sequences and Z. mays.
 
     Identical layout to figure 2 (scatter of start vs. final fitness, average
-    normalized Pareto front, histogram of mutations at half max effect; max run
-    on top, min run below), drawn by its populate function with the maize runs.
-    Unlike figure 2, the Pareto fronts are shown over their full range.
+    normalized Pareto front, histogram of mutations at half max effect), drawn by
+    its populate function: random-sequence max run on top (A-C, homopolymers as
+    diamonds), then the maize max and min runs. Unlike figure 2, the Pareto
+    fronts are shown over their full range.
     """
-    with publication_style():
+    # Row labels are bold; render their mathtext (italic species names) bold too.
+    # matplotlib 3.7 has no \mathbfit, and the row labels are S1's only mathtext.
+    with publication_style(), plt.rc_context(_BOLD_MATHTEXT):
         fig = plt.figure(
-            figsize=figure_size_inches(DOUBLE_COLUMN_MM, 100.0), layout="constrained"
+            figsize=figure_size_inches(DOUBLE_COLUMN_MM, 150.0), layout="constrained"
         )
         # Maize optimizes more slowly than A. thaliana, so fig 2's crop at 45
         # mutations would cut the fronts before they saturate: show the full range.
-        _populate_fig2(fig, _ZEA_FIG2_RUNS, pareto_x_max=None)
+        _populate_fig2(
+            fig,
+            [_RANDOM_FIG2_RUN] + _ZEA_FIG2_RUNS,
+            pareto_x_max=None,
+            panel_letters=(("A", "B", "C"), ("D", "E", "F"), ("G", "H", "I")),
+            marked_genes=_HOMOPOLYMER_GENES,
+        )
+        # Axes order: colorbar, then scatter, Pareto, histogram per row.
+        scatter_ax, histogram_ax = fig.axes[1], fig.axes[3]
+        scatter_ax.legend(
+            handles=[
+                Line2D([], [], linestyle="", marker="o", color="0.5", label="random"),
+                Line2D(
+                    [], [], linestyle="", marker="D", markerfacecolor="0.5",
+                    markeredgecolor="black", label="homopolymer",
+                ),
+            ],
+            loc="lower right",
+        )
+        # The random run has ~1/10 of the maize genes: give its histogram its own
+        # y-scale instead of the shared one, which squashes it flat.
+        histogram_ax.autoscale(axis="y")
+        histogram_ax.yaxis.set_major_locator(MaxNLocator(integer=True))
         os.makedirs(OUTPUT_DIR, exist_ok=True)
         save_publication_figure(
-            fig, os.path.join(OUTPUT_DIR, "figS4_fig2_zea.svg")
+            fig, os.path.join(OUTPUT_DIR, "figS1_fig2_zea.svg")
         )
         plt.close(fig)
 
 
-SUPPLEMENTARY_FIGURES: List = [fig_s1, fig_s2, fig_s3, fig_s4]
+# ==================================== figure S2 =====================================
+
+# Supplementary figure S2: composition shift when an SSR model optimizes the genes
+# of the other species (analysis by Julian). Summarized mutation JSONs (final
+# generation 4999) of the two heterologous runs; each run also holds the unmutated
+# genes, which serve as the "before" set. A species' native composition comes from all
+# its annotated genes (analysis_julian/extract_native_genomes.sh).
+_SSR_ANALYSIS_DIR = (
+    "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+    "comparison_zea_ara/SSR_regular_extractionwindow/analysis_gernot"
+)
+_SSR_ARA_GENES_ZEA_MODEL = os.path.join(
+    _SSR_ANALYSIS_DIR, "ara_genes_zea_model_ssr_regular",
+    "all_mutated_sequences_ara_genes_zea_model_ssr_regular_gen4999.json",
+)
+_SSR_ZEA_GENES_ARA_MODEL = os.path.join(
+    _SSR_ANALYSIS_DIR, "zea_genes_ara_model_ssr_regular",
+    "all_mutated_sequences_zea_genes_ara_model_ssr_regular_gen4999.json",
+)
+_SSR_RUN_TITLES = {
+    _SSR_ARA_GENES_ZEA_MODEL: "$\\it{A.\\ thaliana}$ genes × $\\it{Z.\\ mays}$ model",
+    _SSR_ZEA_GENES_ARA_MODEL: "$\\it{Z.\\ mays}$ genes × $\\it{A.\\ thaliana}$ model",
+}
+_SSR_RUN_TICK_LABELS = {
+    _SSR_ARA_GENES_ZEA_MODEL: "$\\it{A.\\ thaliana}$ genes\n× $\\it{Z.\\ mays}$ model",
+    _SSR_ZEA_GENES_ARA_MODEL: "$\\it{Z.\\ mays}$ genes\n× $\\it{A.\\ thaliana}$ model",
+}
+_SSR_NATIVE_GENOMES_DIR = "/home/gernot/Code/PhD_Code/evo_result_analysis/src/workflows/analysis_julian/native_genomes"
+_SSR_ARA_NATIVE = os.path.join(_SSR_NATIVE_GENOMES_DIR, "arabidopsis_all_genes.fa")
+_SSR_ZEA_NATIVE = os.path.join(_SSR_NATIVE_GENOMES_DIR, "zea_all_genes.fa")
+_SSR_N_BOOT = 1000
+_SSR_N_NULL_DRAWS = 200
+_SSR_SEED = 0
+_SSR_BEFORE_COLOR = "0.75"
+_SSR_AFTER_COLOR = "0.35"
+
+
+def _ssr_composition_numbers() -> Dict:
+    """Per-gene GC (%) of the four groups of panel C and the JSD summary of panel D."""
+    ara_run = load_sequences(_SSR_ARA_GENES_ZEA_MODEL)
+    zea_run = load_sequences(_SSR_ZEA_GENES_ARA_MODEL)
+    gc_percent = {
+        "A. thaliana genes, before": [100 * gc(g.reference_sequence) for g in ara_run.values()],
+        "A. thaliana genes, optimized by Z. mays model": [100 * gc(g.mutated_sequence) for g in ara_run.values()],
+        "Z. mays genes, optimized by A. thaliana model": [100 * gc(g.mutated_sequence) for g in zea_run.values()],
+        "Z. mays genes, before": [100 * gc(g.reference_sequence) for g in zea_run.values()],
+    }
+    rng = np.random.default_rng(_SSR_SEED)
+    ara_before = one_hot([g.reference_sequence for g in ara_run.values()])
+    zea_before = one_hot([g.reference_sequence for g in zea_run.values()])
+    ara_native = load_native_sequences(_SSR_ARA_NATIVE)
+    zea_native = load_native_sequences(_SSR_ZEA_NATIVE)
+    ara_native_profile = profile_from_counts(base_counts(ara_native))
+    zea_native_profile = profile_from_counts(base_counts(zea_native))
+    jsd_to_model_species = {
+        # ara genes are compared with the Z. mays native composition and vice versa; the noise floor is the
+        # mean JSD of as many randomly drawn native genes as the compared set holds
+        _SSR_ARA_GENES_ZEA_MODEL: {
+            **jsd_before_after(ara_before, one_hot([g.mutated_sequence for g in ara_run.values()]),
+                               zea_native_profile, _SSR_N_BOOT, rng),
+            "noise_floor": jsd_null(zea_native, zea_native_profile, len(ara_run), _SSR_N_NULL_DRAWS, rng),
+        },
+        _SSR_ZEA_GENES_ARA_MODEL: {
+            **jsd_before_after(zea_before, one_hot([g.mutated_sequence for g in zea_run.values()]),
+                               ara_native_profile, _SSR_N_BOOT, rng),
+            "noise_floor": jsd_null(ara_native, ara_native_profile, len(zea_run), _SSR_N_NULL_DRAWS, rng),
+        },
+    }
+    return {"gc_percent": gc_percent, "jsd": jsd_to_model_species}
+
+
+def _print_ssr_numbers(numbers: Dict) -> None:
+    """Print the plotted values, for comparison with Julian's report."""
+    for group, values in numbers["gc_percent"].items():
+        print(f"GC {group}: mean {np.mean(values):.2f} %")
+    for run, summary in numbers["jsd"].items():
+        print(f"JSD {os.path.basename(os.path.dirname(run))} to model-species native: "
+              + ", ".join(f"{key} {value[0]:.5f} [{value[1]:.5f}, {value[2]:.5f}]"
+                          for key, value in summary.items() if key != "noise_floor")
+              + f", noise floor {summary['noise_floor']:.5f}")
+
+
+def _draw_jsd_summary(ax: plt.Axes, jsd_summary: Dict) -> None:
+    """Before/after mean JSD to the model species' native composition, 95 % CIs, noise floor as dashes."""
+    for position, summary in enumerate(jsd_summary.values()):
+        for offset, key, color in [(-0.12, "before", _SSR_BEFORE_COLOR), (0.12, "after", _SSR_AFTER_COLOR)]:
+            value, low, high = summary[key]
+            ax.errorbar(position + offset, value, yerr=[[value - low], [high - value]], fmt="o", color=color,
+                        label=key if position == 0 else "_nolegend_")
+        ax.plot([position - 0.3, position + 0.3], [summary["noise_floor"]] * 2, color="0.5", linestyle="--",
+                label="noise floor" if position == 0 else "_nolegend_")
+    ax.set_xticks(range(len(jsd_summary)))
+    ax.set_xticklabels([_SSR_RUN_TICK_LABELS[run] for run in jsd_summary])
+    ax.set_xlim(-0.6, len(jsd_summary) - 0.4)
+    ax.set_ylim(bottom=0)
+    ax.set_ylabel("JSD to model species' native\ncomposition (bits)")
+    ax.legend(frameon=False, loc="center")
+
+
+def _populate_fig_s2(fig: Figure, numbers: Dict) -> None:
+    """Draw S2: net-change lines (A, B), per-gene GC boxplots (C), JSD summary (D)."""
+    # middle row: gap between top and bottom row that holds the shared A/C/G/T legend
+    grid = fig.add_gridspec(nrows=3, ncols=2, height_ratios=[1.0, 0.12, 1.0])
+    line_a, line_b, gc_ax, jsd_ax = [fig.add_subplot(grid[row, column]) for row in (0, 2) for column in range(2)]
+    legend_ax = fig.add_subplot(grid[1, :])
+    legend_ax.axis("off")
+    for ax, run in zip([line_a, line_b], [_SSR_ARA_GENES_ZEA_MODEL, _SSR_ZEA_GENES_ARA_MODEL]):
+        _, _, net_change_by_position = calculate_positional_nucleotide_change(run)
+        make_line_plot_rolling_window(net_change_by_position, "unused_diff", "png", window_size=WINDOW_SIZE,
+                                      titles=False, ax=ax, plot_sum=False)
+        panel_legend = ax.get_legend()
+        if panel_legend is not None:
+            panel_legend.remove()
+        ax.set_title(_SSR_RUN_TITLES[run])
+    sync_axis_limits([line_a, line_b], sync_x=False)
+    line_b.set_ylabel("")
+    legend_ax.legend(handles=[Line2D([0], [0], color=COLORS[base], label=base) for base in "ACGT"],
+                     ncol=4, frameon=False, loc="center")
+
+    gc_percent = numbers["gc_percent"]
+    gc_ax.boxplot(list(gc_percent.values()), patch_artist=True, boxprops={"facecolor": "white"},
+                  flierprops={"markersize": 2}, medianprops={"color": "black"})
+    gc_ax.set_xticks(range(1, len(gc_percent) + 1))
+    gc_ax.set_xticklabels(["before", "optimized", "optimized", "before"])
+    for center, species in [(1.5, "$\\it{A.\\ thaliana}$ genes"), (3.5, "$\\it{Z.\\ mays}$ genes")]:
+        # x in data coordinates, y in axes fraction: centred under each pair of boxes
+        gc_ax.text(center, -0.14, species, transform=gc_ax.get_xaxis_transform(), ha="center", va="top")
+    gc_ax.set_ylabel("GC content per gene (%)")
+
+    _draw_jsd_summary(jsd_ax, numbers["jsd"])
+    for ax, letter in zip([line_a, line_b, gc_ax, jsd_ax], "ABCD"):
+        panel_label(ax, letter)
+
+
+def fig_s2() -> None:
+    """Compose supplementary figure S2: SSR models shift heterologous genes toward their own species' composition.
+
+    Top: rolling-mean (31 bp) net nucleotide change of the max-fitness sequences
+    when the Z. mays model optimizes A. thaliana genes (A) and vice versa (B).
+    Bottom: per-gene GC content before and after the heterologous optimization (C),
+    and the mean per-window Jensen-Shannon divergence between the genes' pooled
+    composition and the native composition (all annotated genes) of the model's
+    species, before and after optimization, with 95 % gene-bootstrap CIs and the
+    noise floor of equally many random native genes (D).
+    """
+    numbers = _ssr_composition_numbers()
+    _print_ssr_numbers(numbers)
+    with publication_style():
+        fig = plt.figure(figsize=figure_size_inches(DOUBLE_COLUMN_MM, 120.0), layout="constrained")
+        _populate_fig_s2(fig, numbers)
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        save_publication_figure(fig, os.path.join(OUTPUT_DIR, "figS2_ssr_composition_shift.svg"))
+        plt.close(fig)
+
+
+# ====================================== main ========================================
+
+# Figure S5 comes from a colleague and is not composed here.
+SUPPLEMENTARY_FIGURES: List = [fig_s1, fig_s2, fig_s3, fig_s4, fig_s6]
 
 
 def main() -> None:
@@ -755,7 +1095,7 @@ def main() -> None:
     # for figure_function in SUPPLEMENTARY_FIGURES:
     #     figure_function()
     #     print(f"Rendered {figure_function.__name__}")
-    fig_s4()
+    fig_s1()
 
 
 if __name__ == "__main__":

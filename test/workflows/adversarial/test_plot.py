@@ -471,6 +471,63 @@ class TestGeneSelection(unittest.TestCase):
         self.assertEqual(["gene_9", "gene_5", "gene_0"], selected)
 
 
+class TestPerModel(unittest.TestCase):
+    """Species names and per model medians."""
+
+    def test_species_is_extracted_from_msr_column(self):
+        column = "prediction_MSR_atha_M0X0.75dP7K25f_Z_mays_msr_train_models_250705_070641"
+        self.assertEqual("Z_mays", plot.species_name(column))
+
+    def test_column_without_species_falls_back_to_model_name(self):
+        self.assertEqual("model_other", plot.species_name("prediction_model_other"))
+
+    def test_medians_are_taken_over_genes_and_ordered_by_distance(self):
+        table = pd.concat(
+            [
+                make_gene_table("gene_a", [0, 4], [0.0, 1.0], [0.0, 0.5]),
+                make_gene_table("gene_b", [0, 4], [0.0, 1.0], [0.0, 0.7]),
+            ],
+            ignore_index=True,
+        )
+        table["prediction_model_close"] = table["original_fitness"]
+        prepared = plot.prepare_predictions(table, 0.0)
+
+        medians = plot.summarize_per_model(prepared)
+
+        self.assertEqual(["model_close", "model_other"], list(medians.columns))
+        self.assertAlmostEqual(0.6, medians.loc[4, "model_other"])
+
+
+class TestPlotPooled(unittest.TestCase):
+    """The standalone pooled figure."""
+
+    def test_pooled_figure_has_no_title_band_or_note_and_is_cropped(self):
+        table = make_gene_table("gene_a", [0, 2, 4], [0.1, 0.5, 0.9], [0.2, 0.4, 0.8])
+        prepared = plot.prepare_predictions(table, 0.0)
+        captured = {}
+        original_close = plt.close
+
+        def capture_and_close(figure):
+            axes = figure.axes[0]
+            captured.update(
+                title=axes.get_title(),
+                bands=len(axes.collections),
+                xlim=axes.get_xlim(),
+            )
+            original_close(figure)
+
+        with tempfile.TemporaryDirectory() as folder:
+            plot.plt.close = capture_and_close
+            try:
+                plot.plot_pooled(prepared, folder, "png")
+            finally:
+                plot.plt.close = original_close
+
+        self.assertEqual("", captured["title"])
+        self.assertEqual(1, captured["bands"])
+        self.assertEqual((0, plot.POOLED_MAX_MUTATION_COUNT), captured["xlim"])
+
+
 class TestPlotCsv(unittest.TestCase):
     """End to end test writing both figures."""
 
@@ -493,7 +550,12 @@ class TestPlotCsv(unittest.TestCase):
         written = plot.plot_csv(self.csv_path, "png")
 
         self.assertEqual(
-            {plot.POOLED_FILE_NAME, plot.EXAMPLES_FILE_NAME, plot.GAP_FILE_NAME},
+            {
+                plot.POOLED_FILE_NAME,
+                plot.PER_MODEL_FILE_NAME,
+                plot.EXAMPLES_FILE_NAME,
+                plot.GAP_FILE_NAME,
+            },
             set(written),
         )
         for path in written.values():
