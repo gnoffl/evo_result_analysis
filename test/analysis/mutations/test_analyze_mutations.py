@@ -18,7 +18,7 @@ from analysis.mutations.analyze_mutations import (
     calculate_mutation_distances_single_gene, calculate_mutation_distances, plot_mutation_distances,
     load_mutation_data, analyze_mutation_distances, get_random_mutation_distributions, analyze_range_single_gene,
     plot_dist_hist, calculate_net_nucleotide_change, plot_net_nucleotide_change,
-    calculate_positional_nucleotide_change,
+    calculate_positional_nucleotide_change, rolling_window_curves,
 )
 from analysis.mutations.summarize_mutations import MutatedSequence
 import numpy as np
@@ -251,6 +251,20 @@ class TestAnalyzeMutations(unittest.TestCase):
         # Check that the output file was created
         self.assertTrue(os.path.exists(output_file))
     
+    def test_rolling_window_curves_values(self):
+        """A single count of 3 spreads as 1.0 over the three windows of size 3 that contain it."""
+        indexes, curves = rolling_window_curves({10: {"A": 3}}, window_size=3)
+        self.assertEqual(len(indexes), 3018)
+        np.testing.assert_array_equal(indexes[:3], [1, 2, 3])
+        np.testing.assert_array_equal(curves["A"][7:12], [0, 1, 1, 1, 0])
+        self.assertTrue(np.all(curves["C"][~np.isnan(curves["C"])] == 0))
+
+    def test_rolling_window_curves_blanks_windows_overlapping_padding(self):
+        """Exactly the windows touching positions 1500-1519 are NaN."""
+        indexes, curves = rolling_window_curves({}, window_size=3)
+        blanked_centres = indexes[np.isnan(curves["A"])]
+        np.testing.assert_array_equal(blanked_centres, np.arange(1499, 1521))
+
     def test_make_line_plot_rolling_window(self):
         """Test making rolling window line plot."""
         # Create test data with correct structure
