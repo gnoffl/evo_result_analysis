@@ -2,7 +2,8 @@
 
 Only the lightweight, data-driven helpers are exercised here; the ``_populate_*``
 and ``figN`` functions run the full deepCRE prediction pipelines (TensorFlow
-model loads, reference-window scans) and are not unit-tested.
+model loads, reference-window scans) and are not unit-tested, except for
+``_populate_fig2``'s ``runs`` parameter with its plot functions mocked.
 """
 
 import unittest
@@ -22,6 +23,7 @@ from workflows.paper_plots.compose_plots_mpl import (
     GOF_VCF_DIR,
     LOF_UNCONSTRAINED_RUN_DIR,
     LOF_VCF_DIR,
+    _FIG3_TF_RUNS,
     _FIG4_DEEPCIS_GENE,
     _FIG4_DEEPCIS_MUTATION_COLOR,
     _FIG4_DEEPCIS_MUTATION_COUNT,
@@ -29,13 +31,17 @@ from workflows.paper_plots.compose_plots_mpl import (
     _FIG4_DEEPCIS_OPTIMIZED_WIDTH,
     _FIG4_DEEPCIS_REFERENCE_WIDTH,
     _FIG4_DEEPCIS_TF,
+    _PARETO_X_MAX,
     _actual_mutation_allowance_dataframe,
     _draw_fig4_deepcis_track,
     _fig4_introduced_mutation_positions,
     _legend_below_keeping_entries,
     _move_legend_below,
+    _populate_fig2,
     _restyle_fig4_deepcis_lines,
 )
+
+_MODULE = "workflows.paper_plots.compose_plots_mpl"
 
 
 class ActualMutationAllowanceDataframeTest(unittest.TestCase):
@@ -262,6 +268,142 @@ class Fig4DeepcisTrackTest(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 _draw_fig4_deepcis_track(self.ax)
+
+
+def _fake_scatter(stats: dict, *args, ax: plt.Axes, **kwargs):
+    """Stand in for ``draw_visualize_start_vs_max_fitness_by_mutations``."""
+    return ax.scatter([0.0, 1.0], [0.0, 1.0], c=[0.0, 1.0])
+
+
+def _fake_pareto_front(results_folder: str, *args, ax: plt.Axes, **kwargs) -> None:
+    """Stand in for ``show_average_pareto_front``: a front over 0..90 mutations."""
+    ax.plot([0.0, 90.0], [0.0, 1.0])
+
+
+_FAKE_FIG2_RUNS = [
+    {
+        "row_label": label,
+        "y_label": f"{label} y",
+        "results_folder": f"/runs/{label}",
+        "stats_json": f"/stats/{label}.json",
+    }
+    for label in ("maximization", "minimization")
+]
+
+# Axes order in the figure: colorbar, then scatter, Pareto, histogram per row.
+_FIG2_SCATTER_AXES = (1, 4)
+_FIG2_PARETO_AXES = (2, 5)
+
+
+class PopulateFig2RunsTest(unittest.TestCase):
+    """``_populate_fig2`` draws whichever runs and Pareto x range it is given."""
+
+    def _populate(self, **kwargs) -> tuple:
+        """Draw figure 2 with mocked plot inputs; return figure and the mocks."""
+        figure = plt.figure(layout="constrained")
+        self.addCleanup(plt.close, figure)
+        with patch(
+            f"{_MODULE}._load_stats",
+            return_value={"gene": {"num_mutations_half_max_effect": 3}},
+        ) as load_stats, patch(
+            f"{_MODULE}.draw_visualize_start_vs_max_fitness_by_mutations",
+            side_effect=_fake_scatter,
+        ), patch(
+            f"{_MODULE}.show_average_pareto_front", side_effect=_fake_pareto_front
+        ) as pareto, patch(
+            f"{_MODULE}.hist_half_max_mutations"
+        ):
+            _populate_fig2(figure, _FAKE_FIG2_RUNS, **kwargs)
+        return figure, load_stats, pareto
+
+    def test_reads_the_given_runs(self) -> None:
+        figure, load_stats, pareto = self._populate()
+
+        self.assertEqual(
+            [call.args[0] for call in load_stats.call_args_list],
+            ["/stats/maximization.json", "/stats/minimization.json"],
+        )
+        self.assertEqual(
+            [call.args[0] for call in pareto.call_args_list],
+            ["/runs/maximization", "/runs/minimization"],
+        )
+        scatter_y_labels = [figure.axes[index].get_ylabel() for index in _FIG2_SCATTER_AXES]
+        self.assertEqual(scatter_y_labels, ["maximization y", "minimization y"])
+
+    def test_crops_the_pareto_fronts_by_default(self) -> None:
+        figure, _, _ = self._populate()
+
+        for index in _FIG2_PARETO_AXES:
+            self.assertEqual(figure.axes[index].get_xlim()[1], _PARETO_X_MAX)
+
+    def test_shows_the_full_pareto_range_without_a_crop(self) -> None:
+        figure, _, _ = self._populate(pareto_x_max=None)
+
+        for index in _FIG2_PARETO_AXES:
+            self.assertGreaterEqual(figure.axes[index].get_xlim()[1], 90.0)
+
+    def test_draws_one_row_per_run_with_the_given_letters(self) -> None:
+        figure = plt.figure(layout="constrained")
+        self.addCleanup(plt.close, figure)
+        runs = _FAKE_FIG2_RUNS + [dict(_FAKE_FIG2_RUNS[0], row_label="third")]
+        with patch(
+            f"{_MODULE}._load_stats",
+            return_value={"gene": {"num_mutations_half_max_effect": 3}},
+        ), patch(
+            f"{_MODULE}.draw_visualize_start_vs_max_fitness_by_mutations",
+            side_effect=_fake_scatter,
+        ), patch(
+            f"{_MODULE}.show_average_pareto_front", side_effect=_fake_pareto_front
+        ), patch(
+            f"{_MODULE}.hist_half_max_mutations"
+        ), patch(f"{_MODULE}.panel_label") as panel_label:
+            _populate_fig2(
+                figure,
+                runs,
+                panel_letters=(("A", "B", "C"), ("D", "E", "F"), ("G", "H", "I")),
+            )
+
+        # Colorbar plus three panels per run.
+        self.assertEqual(len(figure.axes), 1 + 3 * len(runs))
+        self.assertEqual(
+            [call.args[1] for call in panel_label.call_args_list], list("ABCDEFGHI")
+        )
+
+    def test_marked_genes_get_their_own_scatter_marker(self) -> None:
+        figure = plt.figure(layout="constrained")
+        self.addCleanup(plt.close, figure)
+        stats = {
+            gene: {
+                "start_fitness": 0.1,
+                "final_fitness": 0.9,
+                "num_mutations_half_max_effect": 3,
+            }
+            for gene in ("plain", "marked")
+        }
+        with patch(f"{_MODULE}._load_stats", return_value=stats), patch(
+            f"{_MODULE}.draw_visualize_start_vs_max_fitness_by_mutations",
+            side_effect=_fake_scatter,
+        ) as scatter, patch(
+            f"{_MODULE}.show_average_pareto_front", side_effect=_fake_pareto_front
+        ), patch(
+            f"{_MODULE}.hist_half_max_mutations"
+        ) as hist:
+            _populate_fig2(figure, _FAKE_FIG2_RUNS, marked_genes=("marked",))
+
+        # The generic scatter omits the marked gene; the histogram keeps it.
+        self.assertEqual(list(scatter.call_args.args[0]), ["plain"])
+        self.assertEqual(list(hist.call_args.args[0]), ["plain", "marked"])
+        marked_collection = figure.axes[_FIG2_SCATTER_AXES[0]].collections[1]
+        self.assertEqual(len(marked_collection.get_offsets()), 1)
+
+
+class Fig3TfRunsTest(unittest.TestCase):
+    """Figure 3G labels the gene sets with their manuscript names."""
+
+    def test_run_labels(self) -> None:
+        self.assertEqual(
+            [label for _, label in _FIG3_TF_RUNS], ["ara max", "UT", "ara min", "DT"]
+        )
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ Run directly::
 
 import json
 import os
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -176,8 +176,14 @@ _FIG2_RUNS: List[Dict[str, str]] = [
 ]
 
 
-def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None:
-    """Draw all six panels of figure 2 onto ``fig``.
+def _populate_fig2(
+    fig: Figure,
+    runs: List[Dict[str, str]] = _FIG2_RUNS,
+    pareto_x_max: Optional[float] = _PARETO_X_MAX,
+    panel_letters: Tuple[Tuple[str, ...], ...] = (("A", "C", "E"), ("B", "D", "F")),
+    marked_genes: Tuple[str, ...] = (),
+) -> None:
+    """Draw the panels of figure 2 onto ``fig``, one row of three per run.
 
     Split out from :func:`fig2` so the figure can be built once and then either
     saved as the publication SVG or previewed as a raster during development.
@@ -185,11 +191,15 @@ def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None
     inherit the shared typography.
 
     Args:
-        fig: An (empty) figure to populate with a 2x3 grid of panels.
-        runs: The maximization and the minimization run, with the keys of
-            :data:`_FIG2_RUNS`. Pass other runs to get the same figure for them.
+        fig: An (empty) figure to populate with a (len(runs))x3 grid of panels.
+        runs: One run per row, with the keys of :data:`_FIG2_RUNS`. Pass other
+            runs to get the same figure for them.
+        pareto_x_max: Right x limit of the Pareto panels (mutations); ``None``
+            shows the full expanded range.
+        panel_letters: Letters of the scatter, Pareto and histogram panel, per row.
+        marked_genes: Stats keys drawn with a diamond marker in the scatter
+            (still included in the Pareto front and histogram).
     """
-    panel_letters = [["A", "C", "E"], ["B", "D", "F"]]
 
     # Pre-load stats so the scatter panels can share one colour normalisation.
     stats_per_run = [_load_stats(run["stats_json"]) for run in runs]
@@ -204,7 +214,9 @@ def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None
     # column keeps the three data columns equal width (a per-panel colorbar would
     # otherwise shrink only the scatter cell). Spacing is managed by the figure's
     # constrained layout.
-    grid = fig.add_gridspec(nrows=2, ncols=4, width_ratios=[1.0, 0.05, 1.0, 1.0])
+    grid = fig.add_gridspec(
+        nrows=len(runs), ncols=4, width_ratios=[1.0, 0.05, 1.0, 1.0]
+    )
     colorbar_ax = fig.add_subplot(grid[:, 1])
 
     scatter_axes = []
@@ -217,8 +229,11 @@ def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None
         pareto_ax = fig.add_subplot(grid[row_index, 2])
         hist_ax = fig.add_subplot(grid[row_index, 3])
 
+        unmarked_stats = {
+            gene: stat for gene, stat in stats.items() if gene not in marked_genes
+        }
         scatter_mappable = draw_visualize_start_vs_max_fitness_by_mutations(
-            stats,
+            unmarked_stats,
             _UNUSED_NAME,
             _UNUSED_FORMAT,
             relative=False,
@@ -230,6 +245,20 @@ def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None
         )
         # Small, edgeless markers keep the dense minimisation panel legible.
         scatter_mappable.set_sizes(np.array([_SCATTER_MARKER_SIZE]))
+        marked_stats = [stats[gene] for gene in marked_genes if gene in stats]
+        if marked_stats:
+            scatter_ax.scatter(
+                [stat["start_fitness"] for stat in marked_stats],
+                [stat["final_fitness"] for stat in marked_stats],
+                c=[stat["num_mutations_half_max_effect"] for stat in marked_stats],
+                cmap="magma",
+                vmin=0.0,
+                vmax=global_max_mutations,
+                marker="D",
+                s=_SCATTER_MARKER_SIZE,
+                edgecolors="black",
+                linewidths=0.5,
+            )
         scatter_ax.set_xlabel("Reference deepCRE prediction")
         scatter_ax.set_ylabel(run["y_label"])
 
@@ -270,8 +299,8 @@ def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None
         )
 
         # Keep the tick numbers on every panel, but show the x-axis label only on
-        # the bottom row (the top row's x-axis is identical to the one below it).
-        if row_index == 0:
+        # the bottom row (the rows above share its x-axis).
+        if row_index < len(runs) - 1:
             for ax in (scatter_ax, pareto_ax, hist_ax):
                 ax.set_xlabel("")
 
@@ -296,8 +325,9 @@ def _populate_fig2(fig: Figure, runs: List[Dict[str, str]] = _FIG2_RUNS) -> None
     sync_axis_limits(hist_axes)
 
     # Crop the flat, uninformative tail of the Pareto fronts (fills the panels).
-    for ax in pareto_axes:
-        ax.set_xlim(right=_PARETO_X_MAX)
+    if pareto_x_max is not None:
+        for ax in pareto_axes:
+            ax.set_xlim(right=pareto_x_max)
 
 
 def fig2() -> None:
@@ -365,17 +395,17 @@ _LOF_DIR = (
 )
 _FIG3_TF_RUNS: List[Tuple[str, str]] = [
     (_ARA_MAX_DIR, "ara max"),
-    (_GOF_DIR, "GOF"),
+    (_GOF_DIR, "UT"),
     (_ARA_MIN_DIR, "ara min"),
-    (_LOF_DIR, "LOF"),
+    (_LOF_DIR, "DT"),
 ]
 # Left group = maximization runs, right group = minimization runs. Ordering
 # (order_tfs_by_group_contrast) and the vertical divider both use this split.
-_FIG3_TF_LEFT_COLUMNS = ["ara max", "GOF"]
-_FIG3_TF_RIGHT_COLUMNS = ["ara min", "LOF"]
+_FIG3_TF_LEFT_COLUMNS = ["ara max", "UT"]
+_FIG3_TF_RIGHT_COLUMNS = ["ara min", "DT"]
 # The single runs (no paired partner) that get an independent intra-run test for
 # their cell stars; the ara pair reuses the q_a / q_b from the paired analysis.
-_FIG3_TF_SINGLE_RUNS: List[Tuple[str, str]] = [(_GOF_DIR, "GOF"), (_LOF_DIR, "LOF")]
+_FIG3_TF_SINGLE_RUNS: List[Tuple[str, str]] = [(_GOF_DIR, "UT"), (_LOF_DIR, "DT")]
 
 # Crop the mutation-distance difference panels to short distances: the signal is
 # concentrated near zero and the long tail is flat and uninformative.
