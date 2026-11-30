@@ -49,18 +49,18 @@ _LOF_DIR = "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/GOF
 # Runs in display order: maximization runs first, then minimization runs.
 RUNS: List[Tuple[str, str]] = [
     (_ARA_MAX_DIR, "ara max"),
-    (_GOF_DIR, "GOF"),
+    (_GOF_DIR, "UT"),
     (_ARA_MIN_DIR, "ara min"),
-    (_LOF_DIR, "LOF"),
+    (_LOF_DIR, "DT"),
 ]
-LEFT_COLUMNS: List[str] = ["ara max", "GOF"]
-RIGHT_COLUMNS: List[str] = ["ara min", "LOF"]
+LEFT_COLUMNS: List[str] = ["ara max", "UT"]
+RIGHT_COLUMNS: List[str] = ["ara min", "DT"]
 
 # The two ara runs share genes and drive the paired inter-run contrast.
 PAIRED_RUN_A: Tuple[str, str] = (_ARA_MAX_DIR, "ara max")
 PAIRED_RUN_B: Tuple[str, str] = (_ARA_MIN_DIR, "ara min")
 # Runs that only get an independent intra-run test (no paired partner).
-SINGLE_RUNS: List[Tuple[str, str]] = [(_GOF_DIR, "GOF"), (_LOF_DIR, "LOF")]
+SINGLE_RUNS: List[Tuple[str, str]] = [(_GOF_DIR, "UT"), (_LOF_DIR, "DT")]
 
 OUTPUT_DIR = Path(__file__).parent / "mut5_comparison"
 OUTPUT_BASENAME = "compare_TFs_mut5"
