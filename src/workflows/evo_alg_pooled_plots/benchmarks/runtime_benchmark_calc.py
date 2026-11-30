@@ -51,10 +51,11 @@ MIXED_HARDWARE_DEVICE_FOLDERS: Dict[str, str] = {
 }
 
 # The newer benchmark tree: one single job per device ran every config in sequence on
-# one node (GPU protocol ``260825_180334_bench_runtime_gpu_same_hardware``), so the
-# hardware never changes between the timed runs and the GPU is uncontended. Both
-# algorithms sit in the same ``cpu`` / ``gpu`` folder.
-SAME_HARDWARE_ROOT = MIXED_HARDWARE_ROOT / "same_hardware"
+# one node (protocols ``261119_153045_bench_runtime_cpu_v2`` and
+# ``261119_153104_bench_runtime_gpu_v2``, Evolution commit 82bc5ee), so the hardware
+# never changes between the timed runs and the GPU is uncontended. Both algorithms
+# sit in the same ``cpu`` / ``gpu`` folder.
+SAME_HARDWARE_ROOT = MIXED_HARDWARE_ROOT / "same_hardware_v2"
 SAME_HARDWARE_DEVICE_FOLDERS: Dict[str, str] = {"cpu": "CPU", "gpu": "GPU"}
 
 # The GPU array jobs of the mixed-hardware tree requested one GPU per task and
@@ -75,6 +76,10 @@ SWEPT_PARAMETERS: Dict[str, str] = {
     "gen": "number_of_generations",
     "maxmut": "max_number_mutations",
 }
+
+# Pivot of the genetic-algorithm sweep: the cell all other cells vary away from.
+PIVOT_POPULATION_SIZE = 100
+PIVOT_GENERATIONS = 1000
 
 ALGORITHMS: Tuple[str, ...] = ("ga", "greedy")
 REGIMES: Tuple[str, ...] = ("unconstrained", "natural")
@@ -330,6 +335,25 @@ def load_benchmark_runtimes(
     )
     sort_columns = ["algorithm", "device", "regime", "swept_parameter", "swept_value"]
     return runtimes.sort_values(sort_columns + ["sequence_name"]).reset_index(drop=True)
+
+
+def add_pivot_to_generation_sweep(runtimes: pd.DataFrame) -> pd.DataFrame:
+    """Append the pivot cell's runs to the generation sweep as its 1000-generation level.
+
+    The pivot (population 100, 1000 generations) was run once, under the folder
+    label ``pop100``, so it carries ``swept_parameter == "population_size"`` and is
+    otherwise missing from the generation sweep. The returned frame holds those
+    runs twice, so use it only for per-sweep plots and fits, never for counts or
+    for pooling across sweeps.
+    """
+    pivot = runtimes[
+        (runtimes["algorithm"] == "ga")
+        & (runtimes["swept_parameter"] == "population_size")
+        & (runtimes["swept_value"] == PIVOT_POPULATION_SIZE)
+    ].copy()
+    pivot["swept_parameter"] = "number_of_generations"
+    pivot["swept_value"] = pivot["number_of_generations"].astype(int)
+    return pd.concat([runtimes, pivot], ignore_index=True)
 
 
 def check_expected_cells(

@@ -11,6 +11,7 @@ import pandas as pd
 
 from workflows.evo_alg_pooled_plots.benchmarks.runtime_benchmark_calc import (
     ScalingFit,
+    add_pivot_to_generation_sweep,
     check_expected_cells,
     find_non_monotonic_curves,
     fit_log_log_scaling,
@@ -342,6 +343,37 @@ class LoadBenchmarkRuntimesTest(unittest.TestCase):
         # Assert
         self.assertEqual(set(runtimes["algorithm"]), {"ga", "greedy"})
         self.assertEqual(set(runtimes["device"]), {"GPU"})
+
+
+class AddPivotToGenerationSweepTest(unittest.TestCase):
+    """Tests for copying the pivot cell into the generation sweep."""
+
+    def test_copies_only_the_genetic_pivot_cell(self) -> None:
+        # Arrange: pivot (pop100), another population level, a generation level,
+        # the cap control (also pop 100 / gen 1000) and a greedy cell.
+        runtimes = pd.DataFrame(
+            {
+                "algorithm": ["ga", "ga", "ga", "ga", "greedy"],
+                "swept_parameter": [
+                    "population_size",
+                    "population_size",
+                    "number_of_generations",
+                    "max_number_mutations",
+                    "max_number_mutations",
+                ],
+                "swept_value": [100, 50, 200, 2999, 100],
+                "number_of_generations": [1000, 1000, 200, 1000, np.nan],
+                "algorithm_seconds": [10.0, 5.0, 2.0, 11.0, 1.0],
+            }
+        )
+        # Act
+        result = add_pivot_to_generation_sweep(runtimes)
+        # Assert
+        self.assertEqual(len(result), 6)
+        generation_sweep = result[result["swept_parameter"] == "number_of_generations"]
+        self.assertEqual(sorted(generation_sweep["swept_value"]), [200, 1000])
+        added = generation_sweep[generation_sweep["swept_value"] == 1000]
+        self.assertEqual(added["algorithm_seconds"].tolist(), [10.0])
 
 
 class CheckExpectedCellsTest(unittest.TestCase):
