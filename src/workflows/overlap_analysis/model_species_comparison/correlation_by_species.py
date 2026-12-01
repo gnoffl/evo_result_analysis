@@ -1,4 +1,4 @@
-"""STARR-seq x deepCRE correlation, repeated for every model of both species.
+"""STARR-seq x deepCRE correlation, repeated for every model of every species.
 
 Tests whether the training species of the deepCRE model influences how well its
 predictions agree with the STARR-seq measurement. Reuses the pooled WRKY + bHLH
@@ -20,7 +20,6 @@ Every model's full enrichment dataframe is cached under ``cache/`` on first
 computation, so re-running only redoes the models whose cache is missing.
 """
 import os
-import time
 from typing import Dict, List, Tuple
 
 import pandas as pd

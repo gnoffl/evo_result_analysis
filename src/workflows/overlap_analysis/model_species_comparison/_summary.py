@@ -1,8 +1,8 @@
-"""Shared helpers for the two species-comparison passes.
+"""Shared helpers for the species-comparison passes.
 
 Both passes end with the same question: for each cross-validation model, how
 well do its predictions agree with the STARR-seq measurement, and does that
-agreement differ between the two training species? This module holds the row
+agreement differ between the training species? This module holds the row
 alignment needed before averaging models, and turns a long prediction table
 into that summary, writes it, and plots it.
 
@@ -13,6 +13,7 @@ denoised more than the 5-model Arabidopsis ensemble, which would inflate the
 tomato correlation for reasons unrelated to training species.
 """
 import os
+from itertools import combinations
 from typing import Any, List, Sequence, Tuple
 from workflows.overlap_analysis.model_species_comparison._models import SpeciesModel
 
@@ -26,9 +27,9 @@ CAVEAT_LINES = [
     "enrichment.",
     "One row per cross-validation model. These per-model values are the fair",
     "species comparison: the per-species ensemble figures average 12 tomato models",
-    "against only 5 Arabidopsis models, and averaging K models suppresses",
-    "model-specific noise by a factor of K, which inflates the tomato correlation",
-    "independently of training species.",
+    "against only 5 Arabidopsis or 5 tobacco models, and averaging K models",
+    "suppresses model-specific noise by a factor of K, which inflates the tomato",
+    "correlation independently of training species.",
 ]
 
 
@@ -132,47 +133,49 @@ def summarize_per_model(long_predictions: pd.DataFrame) -> pd.DataFrame:
 
 
 def compare_species(summary_df: pd.DataFrame) -> pd.DataFrame:
-    """Compare the two species' per-model correlation distributions.
+    """Compare the per-model correlation distributions of every species pair.
 
     Uses a two-sided Mann-Whitney U test on the per-model Spearman values. With
-    5 against 12 models this has little power, so it is reported as a descriptive
-    summary alongside the medians and ranges rather than as a decisive test.
+    5 to 12 models per species this has little power, and the p-values are not
+    corrected across pairs, so they are a descriptive summary alongside the
+    medians and ranges rather than a decisive test.
 
     Args:
         summary_df: Output of :func:`summarize_per_model`.
 
     Returns:
-        A single-row dataframe with each species' model count, median and
-        min/max correlation, plus the Mann-Whitney U statistic and p-value.
-        ``mannwhitney_u`` and ``mannwhitney_p`` are ``NaN`` when either species
-        has fewer than two models.
+        One row per species pair (``species_a`` before ``species_b``
+        alphabetically) with each side's model count, median and min/max
+        correlation (suffix ``_a``/``_b``), plus the Mann-Whitney U statistic and
+        p-value. ``mannwhitney_u`` and ``mannwhitney_p`` are ``NaN`` when either
+        side has fewer than two models.
     """
     species_names = sorted(summary_df["species"].unique())
-    row = {}
-    correlation_groups = []
-    for species in species_names:
-        species_correlations = summary_df.loc[
-            summary_df["species"] == species, "spearman_r"
-        ]
-        correlation_groups.append(species_correlations)
-        row[f"count_models_{species}"] = len(species_correlations)
-        row[f"median_spearman_r_{species}"] = float(species_correlations.median())
-        row[f"min_spearman_r_{species}"] = float(species_correlations.min())
-        row[f"max_spearman_r_{species}"] = float(species_correlations.max())
+    rows = []
+    for species_a, species_b in combinations(species_names, 2):
+        row = {"species_a": species_a, "species_b": species_b}
+        correlation_groups = []
+        for side, species in (("a", species_a), ("b", species_b)):
+            species_correlations = summary_df.loc[
+                summary_df["species"] == species, "spearman_r"
+            ]
+            correlation_groups.append(species_correlations)
+            row[f"count_models_{side}"] = len(species_correlations)
+            row[f"median_spearman_r_{side}"] = float(species_correlations.median())
+            row[f"min_spearman_r_{side}"] = float(species_correlations.min())
+            row[f"max_spearman_r_{side}"] = float(species_correlations.max())
 
-    has_two_comparable_groups = len(correlation_groups) == 2 and all(
-        len(group) >= 2 for group in correlation_groups
-    )
-    if has_two_comparable_groups:
-        statistic, p_value = mannwhitneyu(
-            correlation_groups[0], correlation_groups[1], alternative="two-sided"
-        )
-        row["mannwhitney_u"] = float(statistic)
-        row["mannwhitney_p"] = float(p_value)
-    else:
-        row["mannwhitney_u"] = float("nan")
-        row["mannwhitney_p"] = float("nan")
-    return pd.DataFrame([row])
+        if all(len(group) >= 2 for group in correlation_groups):
+            statistic, p_value = mannwhitneyu(
+                correlation_groups[0], correlation_groups[1], alternative="two-sided"
+            )
+            row["mannwhitney_u"] = float(statistic)
+            row["mannwhitney_p"] = float(p_value)
+        else:
+            row["mannwhitney_u"] = float("nan")
+            row["mannwhitney_p"] = float("nan")
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def write_summary_csv(summary_df: pd.DataFrame, output_path: str) -> None:

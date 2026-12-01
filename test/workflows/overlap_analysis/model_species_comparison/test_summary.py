@@ -159,13 +159,39 @@ class TestCompareSpecies(unittest.TestCase):
         comparison_df = _summary.compare_species(summary_df)
 
         # Assert
+        self.assertEqual(len(comparison_df), 1)
         row = comparison_df.iloc[0]
-        self.assertEqual(row["count_models_Ara"], 2)
-        self.assertEqual(row["count_models_Slyc"], 2)
-        self.assertAlmostEqual(row["median_spearman_r_Ara"], 0.45)
-        self.assertAlmostEqual(row["min_spearman_r_Slyc"], 0.10)
-        self.assertAlmostEqual(row["max_spearman_r_Slyc"], 0.20)
+        self.assertEqual((row["species_a"], row["species_b"]), ("Ara", "Slyc"))
+        self.assertEqual(row["count_models_a"], 2)
+        self.assertEqual(row["count_models_b"], 2)
+        self.assertAlmostEqual(row["median_spearman_r_a"], 0.45)
+        self.assertAlmostEqual(row["min_spearman_r_b"], 0.10)
+        self.assertAlmostEqual(row["max_spearman_r_b"], 0.20)
         self.assertFalse(pd.isna(row["mannwhitney_p"]))
+
+    def test_one_row_per_species_pair(self) -> None:
+        # Arrange: three species, two models each.
+        summary_df = pd.DataFrame(
+            {
+                "species": ["Slyc", "Slyc", "Ara", "Ara", "Ntab", "Ntab"],
+                "held_out_chromosome": ["NC_3", "NC_4", "NC_1", "NC_2", "PC1", "PC2"],
+                "count_points": [10] * 6,
+                "spearman_r": [0.10, 0.20, 0.40, 0.50, 0.30, 0.35],
+                "spearman_p": [0.01] * 6,
+            }
+        )
+
+        # Act
+        comparison_df = _summary.compare_species(summary_df)
+
+        # Assert: alphabetical pairs, each side's statistics from its own species.
+        self.assertEqual(
+            list(zip(comparison_df["species_a"], comparison_df["species_b"])),
+            [("Ara", "Ntab"), ("Ara", "Slyc"), ("Ntab", "Slyc")],
+        )
+        ntab_slyc_row = comparison_df.iloc[2]
+        self.assertAlmostEqual(ntab_slyc_row["median_spearman_r_a"], 0.325)
+        self.assertAlmostEqual(ntab_slyc_row["median_spearman_r_b"], 0.15)
 
     def test_test_is_nan_with_a_single_model_per_species(self) -> None:
         # Arrange

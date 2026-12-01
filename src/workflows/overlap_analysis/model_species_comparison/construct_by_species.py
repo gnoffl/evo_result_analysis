@@ -1,9 +1,9 @@
-"""Construct-background analysis, repeated for every model of both species.
+"""Construct-background analysis, repeated for every model of every species.
 
 The sibling of :mod:`correlation_by_species` for the true-construct analysis:
 every STARR-seq insert is scored inside the actual plasmid background (see
 ``correct_construct/analyze_in_true_background``) by each cross-validation model
-of both training species, to test whether the training species influences
+of every training species, to test whether the training species influences
 agreement with the measurement.
 
 Outputs mirror the other pass: ``construct/per_model_correlations.csv`` / ``.png``
@@ -17,12 +17,11 @@ Like the module it reuses, this script resolves its inputs through repo-relative
 paths and must therefore be run from the repository root.
 """
 import os
-import time
 from typing import Any, Dict, List, Tuple
 
 import pandas as pd
 
-from analysis.utils.io import print_section_header, print_status, print_subsection
+from analysis.utils.io import print_subsection
 from workflows.overlap_analysis.correct_construct.analyze_in_true_background import (
     STARRSEQ_PATH,
     load_starrseq_data,

@@ -1,4 +1,4 @@
-"""Position-resolved STARR-seq agreement, per model of both species.
+"""Position-resolved STARR-seq agreement, per model of every species.
 
 Where :mod:`correlation_by_species` asks how well a model agrees with the
 measurement overall, this asks *where along the sequence* it agrees, and whether
@@ -70,7 +70,7 @@ REGION_OF_INTEREST = (800.0, 1000.0)
 # :data:`REGION_OF_INTEREST` where support is uniformly high.
 MIN_WINDOW_SUPPORT_FOR_PEAK = 200
 
-SPECIES_COLORS = {"Ara": "#2166ac", "Slyc": "#d95f02"}
+SPECIES_COLORS = {"Ara": "#2166ac", "Slyc": "#d95f02", "Ntab": "#1b9e77"}
 
 
 def curve_cache_path_for(model: SpeciesModel) -> str:
