@@ -704,7 +704,15 @@ class TestSimpleResultStats(unittest.TestCase):
         self.assertAlmostEqual(summary['final_fitness_mean'], 0.85)
         # Should handle missing half_max data gracefully
         self.assertAlmostEqual(summary['num_mutations_half_max_mean'], 3.0)  # Only gene1 contributes
-    
+
+    def test_summary_stat_calculation_empty(self):
+        """Empty stats (e.g. no organelle genes) give None for every field, without numpy warnings."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            summary = summary_stat_calculation({})
+        self.assertEqual(len(summary), 8)
+        self.assertTrue(all(value is None for value in summary.values()))
+
     def test_summarize_stats_with_grouping(self):
         """Test summarize_stats with origin grouping."""
         stats = {

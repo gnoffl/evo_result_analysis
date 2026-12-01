@@ -131,17 +131,15 @@ def summary_stat_calculation(stats):
         if 'num_mutations_half_max_effect' in stat:
             summary['num_mutations_half_max_effect'].append(stat['num_mutations_half_max_effect'])
 
-    summarized_stats = {
-        'final_fitness_mean': np.mean(summary['final_fitness']),
-        'final_fitness_std': np.std(summary['final_fitness']),
-        'start_fitness_mean': np.mean(summary['start_fitness']),
-        'start_fitness_std': np.std(summary['start_fitness']),
-        'max_mutations_mean': np.mean(summary['max_mutations']),
-        'max_mutations_std': np.std(summary['max_mutations']),
-        'num_mutations_half_max_mean': np.mean(summary['num_mutations_half_max_effect']) if summary['num_mutations_half_max_effect'] else None,
-        'num_mutations_half_max_std': np.std(summary['num_mutations_half_max_effect']) if summary['num_mutations_half_max_effect'] else None
-    }
-    
+    # empty groups (e.g. no organelle/scaffold genes) get None instead of a NaN + numpy warning
+    summarized_stats = {}
+    for output_key, summary_key in [('final_fitness', 'final_fitness'), ('start_fitness', 'start_fitness'),
+                                    ('max_mutations', 'max_mutations'),
+                                    ('num_mutations_half_max', 'num_mutations_half_max_effect')]:
+        values = summary[summary_key]
+        summarized_stats[f'{output_key}_mean'] = np.mean(values) if values else None
+        summarized_stats[f'{output_key}_std'] = np.std(values) if values else None
+
     return summarized_stats
 
 
