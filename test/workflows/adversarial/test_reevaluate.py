@@ -392,7 +392,7 @@ class TestReportOptimizationModelAgreement(unittest.TestCase):
 
         deviation = reevaluate.report_optimization_model_agreement(predictions)
 
-        self.assertAlmostEqual(0.1, deviation)
+        self.assertAlmostEqual(0.1, deviation)  # type: ignore[arg-type]
 
     def test_missing_optimization_model_returns_none(self):
         predictions = pd.DataFrame(
@@ -404,6 +404,22 @@ class TestReportOptimizationModelAgreement(unittest.TestCase):
         )
 
         self.assertIsNone(reevaluate.report_optimization_model_agreement(predictions))
+
+    def test_ensemble_uses_median_of_optimization_models(self):
+        predictions = pd.DataFrame(
+            {
+                "optimization_model": ["a;b;c"],
+                "original_fitness": [0.5],
+                "prediction_a": [0.1],
+                "prediction_b": [0.6],
+                "prediction_c": [0.9],
+                "prediction_d": [0.0],
+            }
+        )
+
+        deviation = reevaluate.report_optimization_model_agreement(predictions)
+
+        self.assertAlmostEqual(0.1, deviation)  # type: ignore[arg-type]
 
 
 class TestOrderColumns(unittest.TestCase):

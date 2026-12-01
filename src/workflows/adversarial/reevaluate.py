@@ -452,10 +452,12 @@ def report_optimization_model_agreement(predictions: pd.DataFrame) -> Optional[f
     """
     deviations = []
     for optimization_model, group in predictions.groupby("optimization_model"):
-        column = f"{PREDICTION_COLUMN_PREFIX}{optimization_model}"
-        if column not in group.columns:
+        # ensembles store ";"-joined model names and were optimized on the median
+        columns = [f"{PREDICTION_COLUMN_PREFIX}{name}" for name in str(optimization_model).split(";")]
+        if not set(columns) <= set(group.columns):
             return None
-        deviations.append((group[column] - group["original_fitness"]).abs().max())
+        objective = group[columns].median(axis=1)
+        deviations.append((objective - group["original_fitness"]).abs().max())
     return float(max(deviations))
 
 
