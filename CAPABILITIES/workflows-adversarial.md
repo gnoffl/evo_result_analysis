@@ -23,7 +23,7 @@ Re-score Pareto fronts with all sibling models. Run: `python src/workflows/adver
 - `predict_sequences(sequences: List[str], models: Dict[str, PredictingModel]) -> Dict[str, np.ndarray]` — one-hot (wraps `evolution.sequences.one_hot_encode`), batch-predict with every model; 1-D array per model.
 - `find_gene_folders(run_folder: str) -> List[str]` — sorted subfolders containing `parameters.json` (does not require pareto_front.json); raises if none.
 - `collect_gene_rows(gene_folder: str, models: Dict[str, PredictingModel]) -> List[Dict[str, object]]` — full per-gene pipeline (params → reference → representatives → reconstruct → predict) → one row per mutation count; [] if no Pareto front.
-- `report_optimization_model_agreement(predictions: pd.DataFrame) -> Optional[float]` — max |recomputed optimization-model prediction − stored fitness|; None if optimization model not in the evaluated set.
+- `report_optimization_model_agreement(predictions: pd.DataFrame) -> Optional[float]` — max |recomputed optimization-model prediction − stored fitness|; for `;`-joined ensembles the median of the optimization models' predictions is compared; None if an optimization model is not in the evaluated set.
 - `order_columns(predictions: pd.DataFrame) -> pd.DataFrame` — metadata columns then sorted `prediction_*`.
 - `reevaluate_run(run_folder: str, models: Dict[str, PredictingModel], model_paths: Dict[str, str], models_folder: str, output_root: str) -> str` — whole run → CSV + input record, prints validation; returns CSV path.
 
@@ -51,3 +51,14 @@ Plot sibling-model agreement from `reevaluate.py` CSVs. Run: `python src/workflo
 - `plot_examples(prepared, run_name, output_folder, output_format, example_genes=None) -> Tuple[str, List[str]]` — standalone example-gene figure → `examples.<fmt>`.
 - `plot_csv(csv_path: str, output_format: str, example_genes=None, minimum_fitness_range: float = 0.0) -> Dict[str, str]` — full per-CSV pipeline (clean ids, prepare, gap CSV, pooled, per-model and example figures).
 - `report_expansion(prepared: pd.DataFrame) -> str` — one-line summary of the fraction of forward-filled rows.
+
+## ensemble_comparison.py  [one-off]
+Single-model vs MSR-ensemble GOF/LOF runs: half-max mutations / final fitness from `stats_*.json`, spread of the 12 models over all front entries, and gap of each half-ensemble gene's objective to its held-out models vs the single-model run on the same genes. Run: `python src/workflows/adversarial/ensemble_comparison.py` (needs `reevaluate.py` CSVs for all `RUNS`); writes to `outputs/ensemble_comparison/`.
+
+- `RUNS` — analysis name → run folder below `RUN_ROOT` (12 runs: GOF/LOF × unconstrained/natural × single/ensemble/ensemble_half); `SINGLE_MODEL_SPECIES = "A_thaliana"`.
+- `load_stats(name: str) -> pd.DataFrame` — per-gene stats of one run plus `run` column.
+- `load_predictions(name: str) -> pd.DataFrame` — that run's `adversarial_predictions.csv` plus `run` column.
+- `add_spread(predictions) -> pd.DataFrame` — adds `std`, `iqr`, `range` over all `prediction_*` columns per row.
+- `held_out_columns(optimization_model: str, prediction_columns) -> List[str]` — columns of models used neither by the gene's ensemble nor by the single-model runs (A. thaliana).
+- `held_out_gaps(half, single) -> pd.DataFrame` — per gene and mutation count present in both fronts: |original_fitness − median held-out prediction| for both runs (`gap_half`, `gap_single`), held-out set taken from the half run.
+- `per_gene_gap_test(gaps) -> Dict[str, float]` — paired Wilcoxon of the per-gene mean gap (counts > 0), raw and minus the gap at count 0.

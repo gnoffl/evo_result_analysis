@@ -100,11 +100,11 @@ Tests deepCRE prediction (absolute and delta-vs-reference) for binding vs non_bi
 - `plot_delta_comparison(delta_df, stats_df, background_name, output_dir, fmt="png") -> None` — delta boxplots with y=0 line, bracket, vs-zero p under boxes.
 
 ## model_species_comparison/_models.py  [library]
-Lists the Arabidopsis (5) and tomato (12) SSR cross-validation deepCRE models (`S0X0.75dC7K25f`; differs from `_common.DEEPCRE_PATH`'s `dP` recipe).
+Lists the Arabidopsis (5), tomato (12) and tobacco (5, pseudo-chromosomes `NtabPC1`-`NtabPC5`) SSR cross-validation deepCRE models. Ara/Slyc share `S0X0.75dC7K25f` (differs from `_common.DEEPCRE_PATH`'s `dP` recipe); the Ntab recipe is not encoded in its file names.
 
-- `MODEL_ROOT` (`/home/gernot/Code/PhD_Code/Evolution/models`), `SPECIES_DIRS` (`Ara` -> `Ara_ssr`, `Slyc` -> `Slyc_ssr`).
+- `MODEL_ROOT` (`/home/gernot/Code/PhD_Code/Evolution/models`), `SPECIES_DIRS` (`Ara` -> `Ara_ssr`, `Slyc` -> `Slyc_ssr`, `Ntab` -> `ntab`).
 - `SpeciesModel(species: str, held_out_chromosome: str, path: str)` — NamedTuple for one model.
-- `list_species_models() -> List[SpeciesModel]` — all `.h5` in both dirs, held-out accession parsed from file name, sorted.
+- `list_species_models() -> List[SpeciesModel]` — all `.h5` in every species dir, held-out accession (or `NtabPC*` name) parsed from file name, sorted.
 
 ## model_species_comparison/_model_groups.py  [library]
 Four model groups (MSR, Ara SSR, Slyc SSR, Ntab SSR) expressed as `SpeciesModel` lists (group name in `species`, member in `held_out_chromosome`). Uses `_models`.
@@ -121,7 +121,7 @@ Per-model correlation summaries shared by the species-comparison scripts. Uses `
 - `CAVEAT_LINES` — interpretation caveat (ensemble size inflates correlation) written atop CSVs.
 - `align_by_row_key(model_dataframes: Sequence[(model, df)], candidate_key_columns: Sequence[str]) -> List[(model, df)]` — sorts each df by the present key columns and verifies identical, unique keys across models (ValueError otherwise).
 - `summarize_per_model(long_predictions: pd.DataFrame) -> pd.DataFrame` — Spearman r/p of `prediction` vs `enrichment` per `(species, held_out_chromosome)`.
-- `compare_species(summary_df) -> pd.DataFrame` — per-species count/median/min/max of `spearman_r` + two-sided Mann-Whitney U (only when exactly two species with >= 2 models each).
+- `compare_species(summary_df) -> pd.DataFrame` — one row per species pair (`species_a`, `species_b`, alphabetical): count/median/min/max of `spearman_r` per side (`_a`/`_b` suffix) + two-sided Mann-Whitney U (NaN unless both sides have >= 2 models; uncorrected across pairs).
 - `write_summary_csv(summary_df, output_path: str) -> None` — CSV with `#` caveat header (`read_csv(comment="#")`-safe).
 - `plot_per_model_correlations(summary_df, output_path: str, title: str) -> None` — box + strip plot of per-model r by species, points annotated.
 

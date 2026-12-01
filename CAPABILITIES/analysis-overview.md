@@ -10,7 +10,7 @@ Per-run stats and plots; imported by paper_plots, candidate_selection, adversari
 - `get_min_mutation_count_for_fitness(pareto_front, target_fitness: float) -> float` — fewest mutations whose fitness reaches the target; assumes the stored order (optimized → reference) and a gap-free monotone front; handles both optimization directions.
 - `calculate_half_max_mutations(pareto_front) -> int` — mutations needed to reach the midpoint of front[0] and front[-1] fitness.
 - `get_stats_per_gene(results_folder: str, name: str, output_folder: str = ".", overwrite: bool = False) -> Dict[str, Dict[str, Any]]` — the stats above plus `num_mutations_half_max_effect` for every gene dir; caches to `stats_<name>.json` and reuses that file unless overwrite.
-- `summary_stat_calculation(stats) -> dict` — mean/std of final/start fitness, max_mutations and half-max mutations.
+- `summary_stat_calculation(stats) -> dict` — mean/std of final/start fitness, max_mutations and half-max mutations; `None` for a field with no values (e.g. empty organelle group).
 - `split_stats(stats) -> (main_chrom_stats, organelle_scaffold_stats)` — split by whether origin_chromosome is numeric.
 - `summarize_stats(stats, name, output_folder, group_origin=True) -> str` — writes `summary_<name>.txt` (plus per-group summaries).
 - `visualize_start_vs_max_fitness(stats, name, output_format, output_folder=".", titles=True, ax=None) -> None` — scatter of start vs final fitness, main chromosome (blue) vs organelle/scaffold (red).
