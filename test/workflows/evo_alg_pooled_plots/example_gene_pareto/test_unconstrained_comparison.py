@@ -14,6 +14,7 @@ from workflows.evo_alg_pooled_plots.example_gene_pareto.unconstrained_comparison
     load_colored_fronts,
     save_series,
 )
+from workflows.evo_alg_pooled_plots.example_gene_pareto import example_gene_pareto as natural
 
 
 class TestFrontFileNames(unittest.TestCase):
@@ -57,7 +58,7 @@ class TestLoadAndSave(unittest.TestCase):
         )
         names = sorted(path.name for path in output_dir.iterdir())
         self.assertEqual(len(names), 4)
-        self.assertEqual(names[-1], "step_03_unconstrained_reference.svg")
+        self.assertEqual(names[-1], f"step_03_unconstrained_reference.{natural.OUTPUT_FORMAT}")
 
 
 if __name__ == "__main__":
