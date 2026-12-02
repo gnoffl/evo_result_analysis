@@ -97,6 +97,259 @@ from workflows.paper_plots.style import (
 OUTPUT_DIR = "src/workflows/paper_plots/figures/supplements"
 
 
+
+
+# ==================================== figure S1 =====================================
+
+# Supplementary figure S1: figure 2 for Z. mays. Same keys as compose_plots_mpl's
+# _FIG2_RUNS: raw evolution run folder for the Pareto fronts, stats JSON of
+# get_stats_per_gene for the scatter and the histogram.
+_ZEA_FIG2_RUNS: List[Dict[str, str]] = [
+    {
+        "row_label": "Maximization $\\it{Z.\\ mays}$",
+        "y_label": "Maximum deepCRE prediction",
+        "results_folder": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+            "paper_runs/single_mutation/"
+            "maize_toolkit_msr_max_single_260225_023558_509964"
+        ),
+        "stats_json": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+            "paper_runs/single_mutation/zea_msr_max_single/"
+            "stats_zea_msr_max_single.json"
+        ),
+    },
+    {
+        "row_label": "Minimization $\\it{Z.\\ mays}$",
+        "y_label": "Minimum deepCRE prediction",
+        "results_folder": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+            "paper_runs/single_mutation/"
+            "maize_toolkit_msr_min_single_260224_233447_380062"
+        ),
+        "stats_json": (
+            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+            "paper_runs/single_mutation/zea_msr_min_single/"
+            "stats_zea_msr_min_single.json"
+        ),
+    },
+]
+
+
+# Maximization (A. thaliana MSR model) of 100 random sequences plus four
+# homopolymers (3000 x A/T/C/G), shown as the top row of figure S1.
+_RANDOM_FIG2_RUN: Dict[str, str] = {
+    "row_label": "Maximization\nrandom sequences",
+    "y_label": "Maximum deepCRE prediction",
+    "results_folder": (
+        "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
+        "paper_runs/single_mutation/"
+        "random_sequences_max_msr_single_260224_122135_065103"
+    ),
+    "stats_json": (
+        "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+        "paper_runs/single_mutation/random_max_msr_single/"
+        "stats_random_max_msr_single.json"
+    ),
+}
+# Poly-A, poly-T, poly-C and poly-G: they sit apart from the random sequences in
+# the scatter (start or final fitness), so they get their own marker.
+_HOMOPOLYMER_GENES = (
+    "random_sequence_100_260224_134612_314833",
+    "random_sequence_101_260224_134633_563364",
+    "random_sequence_102_260224_134640_396735",
+    "random_sequence_103_260224_134700_980695",
+)
+
+
+_BOLD_MATHTEXT = {
+    "mathtext.fontset": "custom",
+    "mathtext.it": "sans:italic:bold",
+    "mathtext.rm": "sans:bold",
+}
+
+
+def fig_s1() -> None:
+    """Compose supplementary figure S1: figure 2 for random sequences and Z. mays.
+
+    Identical layout to figure 2 (scatter of start vs. final fitness, average
+    normalized Pareto front, histogram of mutations at half max effect), drawn by
+    its populate function: random-sequence max run on top (A-C, homopolymers as
+    diamonds), then the maize max and min runs. Unlike figure 2, the Pareto
+    fronts are shown over their full range.
+    """
+    # Row labels are bold; render their mathtext (italic species names) bold too.
+    # matplotlib 3.7 has no \mathbfit, and the row labels are S1's only mathtext.
+    with publication_style(), plt.rc_context(_BOLD_MATHTEXT):
+        fig = plt.figure(
+            figsize=figure_size_inches(DOUBLE_COLUMN_MM, 150.0), layout="constrained"
+        )
+        # Maize optimizes more slowly than A. thaliana, so fig 2's crop at 45
+        # mutations would cut the fronts before they saturate: show the full range.
+        _populate_fig2(
+            fig,
+            [_RANDOM_FIG2_RUN] + _ZEA_FIG2_RUNS,
+            pareto_x_max=None,
+            panel_letters=(("A", "B", "C"), ("D", "E", "F"), ("G", "H", "I")),
+            marked_genes=_HOMOPOLYMER_GENES,
+        )
+        # Axes order: colorbar, then scatter, Pareto, histogram per row.
+        scatter_ax, histogram_ax = fig.axes[1], fig.axes[3]
+        scatter_ax.legend(
+            handles=[
+                Line2D([], [], linestyle="", marker="o", color="0.5", label="random"),
+                Line2D(
+                    [], [], linestyle="", marker="D", markerfacecolor="0.5",
+                    markeredgecolor="black", label="homopolymer",
+                ),
+            ],
+            loc="lower right",
+        )
+        # The random run has ~1/10 of the maize genes: give its histogram its own
+        # y-scale instead of the shared one, which squashes it flat.
+        histogram_ax.autoscale(axis="y")
+        histogram_ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        save_publication_figure(
+            fig, os.path.join(OUTPUT_DIR, "figS1_fig2_zea.svg")
+        )
+        plt.close(fig)
+
+
+# ==================================== figure S2 =====================================
+
+# Supplementary figure S2: composition shift when an SSR model optimizes the genes
+# of the other species (analysis by Julian). Summarized mutation JSONs (final
+# generation 4999) of the two heterologous runs; each run also holds the unmutated
+# genes, which serve as the "before" set. A species' native composition comes from all
+# its annotated genes (analysis_julian/extract_native_genomes.sh).
+_SSR_ANALYSIS_DIR = (
+    "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
+    "comparison_zea_ara/SSR_regular_extractionwindow/analysis_gernot"
+)
+_SSR_ARA_GENES_ZEA_MODEL = os.path.join(
+    _SSR_ANALYSIS_DIR, "ara_genes_zea_model_ssr_regular",
+    "all_mutated_sequences_ara_genes_zea_model_ssr_regular_gen4999.json",
+)
+_SSR_ZEA_GENES_ARA_MODEL = os.path.join(
+    _SSR_ANALYSIS_DIR, "zea_genes_ara_model_ssr_regular",
+    "all_mutated_sequences_zea_genes_ara_model_ssr_regular_gen4999.json",
+)
+_SSR_RUN_TITLES = {
+    _SSR_ARA_GENES_ZEA_MODEL: "$\\it{A.\\ thaliana}$ genes × $\\it{Z.\\ mays}$ model",
+    _SSR_ZEA_GENES_ARA_MODEL: "$\\it{Z.\\ mays}$ genes × $\\it{A.\\ thaliana}$ model",
+}
+_SSR_RUN_TICK_LABELS = {
+    _SSR_ARA_GENES_ZEA_MODEL: "$\\it{A.\\ thaliana}$ genes\n× $\\it{Z.\\ mays}$ model",
+    _SSR_ZEA_GENES_ARA_MODEL: "$\\it{Z.\\ mays}$ genes\n× $\\it{A.\\ thaliana}$ model",
+}
+_SSR_NATIVE_GENOMES_DIR = "/home/gernot/Code/PhD_Code/evo_result_analysis/src/workflows/analysis_julian/native_genomes"
+_SSR_ARA_NATIVE = os.path.join(_SSR_NATIVE_GENOMES_DIR, "arabidopsis_all_genes.fa")
+_SSR_ZEA_NATIVE = os.path.join(_SSR_NATIVE_GENOMES_DIR, "zea_all_genes.fa")
+_SSR_N_BOOT = 1000
+_SSR_N_NULL_DRAWS = 200
+_SSR_SEED = 0
+_SSR_BEFORE_COLOR = "0.75"
+_SSR_AFTER_COLOR = "0.35"
+
+
+def _ssr_composition_numbers() -> Dict:
+    """Per-gene GC (%) of the four groups of panel C and the JSD summary of panel D."""
+    ara_run = load_sequences(_SSR_ARA_GENES_ZEA_MODEL)
+    zea_run = load_sequences(_SSR_ZEA_GENES_ARA_MODEL)
+    gc_percent = {
+        "A. thaliana genes, before": [100 * gc(g.reference_sequence) for g in ara_run.values()],
+        "A. thaliana genes, optimized by Z. mays model": [100 * gc(g.mutated_sequence) for g in ara_run.values()],
+        "Z. mays genes, optimized by A. thaliana model": [100 * gc(g.mutated_sequence) for g in zea_run.values()],
+        "Z. mays genes, before": [100 * gc(g.reference_sequence) for g in zea_run.values()],
+    }
+    rng = np.random.default_rng(_SSR_SEED)
+    ara_before = one_hot([g.reference_sequence for g in ara_run.values()])
+    zea_before = one_hot([g.reference_sequence for g in zea_run.values()])
+    ara_native = load_native_sequences(_SSR_ARA_NATIVE)
+    zea_native = load_native_sequences(_SSR_ZEA_NATIVE)
+    ara_native_profile = profile_from_counts(base_counts(ara_native))
+    zea_native_profile = profile_from_counts(base_counts(zea_native))
+    jsd_to_model_species = {
+        # ara genes are compared with the Z. mays native composition and vice versa; the noise floor is the
+        # mean JSD of as many randomly drawn native genes as the compared set holds
+        _SSR_ARA_GENES_ZEA_MODEL: {
+            **jsd_before_after(ara_before, one_hot([g.mutated_sequence for g in ara_run.values()]),
+                               zea_native_profile, _SSR_N_BOOT, rng),
+            "noise_floor": jsd_null(zea_native, zea_native_profile, len(ara_run), _SSR_N_NULL_DRAWS, rng),
+        },
+        _SSR_ZEA_GENES_ARA_MODEL: {
+            **jsd_before_after(zea_before, one_hot([g.mutated_sequence for g in zea_run.values()]),
+                               ara_native_profile, _SSR_N_BOOT, rng),
+            "noise_floor": jsd_null(ara_native, ara_native_profile, len(zea_run), _SSR_N_NULL_DRAWS, rng),
+        },
+    }
+    return {"gc_percent": gc_percent, "jsd": jsd_to_model_species}
+
+
+def _print_ssr_numbers(numbers: Dict) -> None:
+    """Print the plotted values, for comparison with Julian's report."""
+    for group, values in numbers["gc_percent"].items():
+        print(f"GC {group}: mean {np.mean(values):.2f} %")
+    for run, summary in numbers["jsd"].items():
+        print(f"JSD {os.path.basename(os.path.dirname(run))} to model-species native: "
+              + ", ".join(f"{key} {value[0]:.5f} [{value[1]:.5f}, {value[2]:.5f}]"
+                          for key, value in summary.items() if key != "noise_floor")
+              + f", noise floor {summary['noise_floor']:.5f}")
+
+
+def _draw_jsd_summary(ax: plt.Axes, jsd_summary: Dict) -> None:
+    """Before/after mean JSD to the model species' native composition, 95 % CIs, noise floor as dashes."""
+    for position, summary in enumerate(jsd_summary.values()):
+        for offset, key, color in [(-0.12, "before", _SSR_BEFORE_COLOR), (0.12, "after", _SSR_AFTER_COLOR)]:
+            value, low, high = summary[key]
+            ax.errorbar(position + offset, value, yerr=[[value - low], [high - value]], fmt="o", color=color,
+                        label=key if position == 0 else "_nolegend_")
+        ax.plot([position - 0.3, position + 0.3], [summary["noise_floor"]] * 2, color="0.5", linestyle="--",
+                label="noise floor" if position == 0 else "_nolegend_")
+    ax.set_xticks(range(len(jsd_summary)))
+    ax.set_xticklabels([_SSR_RUN_TICK_LABELS[run] for run in jsd_summary])
+    ax.set_xlim(-0.6, len(jsd_summary) - 0.4)
+    ax.set_ylim(bottom=0)
+    ax.set_ylabel("JSD to model species' native\ncomposition (bits)")
+    ax.legend(frameon=False, loc="center")
+
+
+def _populate_fig_s2(fig: Figure, numbers: Dict) -> None:
+    """Draw S2: net-change lines (A, B), per-gene GC boxplots (C), JSD summary (D)."""
+    # middle row: gap between top and bottom row that holds the shared A/C/G/T legend
+    grid = fig.add_gridspec(nrows=3, ncols=2, height_ratios=[1.0, 0.12, 1.0])
+    line_a, line_b, gc_ax, jsd_ax = [fig.add_subplot(grid[row, column]) for row in (0, 2) for column in range(2)]
+    legend_ax = fig.add_subplot(grid[1, :])
+    legend_ax.axis("off")
+    for ax, run in zip([line_a, line_b], [_SSR_ARA_GENES_ZEA_MODEL, _SSR_ZEA_GENES_ARA_MODEL]):
+        _, _, net_change_by_position = calculate_positional_nucleotide_change(run)
+        make_line_plot_rolling_window(net_change_by_position, "unused_diff", "png", window_size=WINDOW_SIZE,
+                                      titles=False, ax=ax, plot_sum=False)
+        panel_legend = ax.get_legend()
+        if panel_legend is not None:
+            panel_legend.remove()
+        ax.set_title(_SSR_RUN_TITLES[run])
+    sync_axis_limits([line_a, line_b], sync_x=False)
+    line_b.set_ylabel("")
+    legend_ax.legend(handles=[Line2D([0], [0], color=COLORS[base], label=base) for base in "ACGT"],
+                     ncol=4, frameon=False, loc="center")
+
+    gc_percent = numbers["gc_percent"]
+    gc_ax.boxplot(list(gc_percent.values()), patch_artist=True, boxprops={"facecolor": "white"},
+                  flierprops={"markersize": 2}, medianprops={"color": "black"})
+    gc_ax.set_xticks(range(1, len(gc_percent) + 1))
+    gc_ax.set_xticklabels(["before", "optimized", "optimized", "before"])
+    for center, species in [(1.5, "$\\it{A.\\ thaliana}$ genes"), (3.5, "$\\it{Z.\\ mays}$ genes")]:
+        # x in data coordinates, y in axes fraction: centred under each pair of boxes
+        gc_ax.text(center, -0.14, species, transform=gc_ax.get_xaxis_transform(), ha="center", va="top")
+    gc_ax.set_ylabel("GC content per gene (%)")
+
+    _draw_jsd_summary(jsd_ax, numbers["jsd"])
+    for ax, letter in zip([line_a, line_b, gc_ax, jsd_ax], "ABCD"):
+        panel_label(ax, letter)
+
+
 # ==================================== figure S3 =====================================
 
 # Significance cutoff for keeping a TF family in the figure: a TF is shown when
@@ -812,256 +1065,6 @@ def fig_s6() -> None:
         plt.close(fig)
 
 
-# ==================================== figure S1 =====================================
-
-# Supplementary figure S1: figure 2 for Z. mays. Same keys as compose_plots_mpl's
-# _FIG2_RUNS: raw evolution run folder for the Pareto fronts, stats JSON of
-# get_stats_per_gene for the scatter and the histogram.
-_ZEA_FIG2_RUNS: List[Dict[str, str]] = [
-    {
-        "row_label": "Maximization $\\it{Z.\\ mays}$",
-        "y_label": "Maximum deepCRE prediction",
-        "results_folder": (
-            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
-            "paper_runs/single_mutation/"
-            "maize_toolkit_msr_max_single_260225_023558_509964"
-        ),
-        "stats_json": (
-            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
-            "paper_runs/single_mutation/zea_msr_max_single/"
-            "stats_zea_msr_max_single.json"
-        ),
-    },
-    {
-        "row_label": "Minimization $\\it{Z.\\ mays}$",
-        "y_label": "Minimum deepCRE prediction",
-        "results_folder": (
-            "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
-            "paper_runs/single_mutation/"
-            "maize_toolkit_msr_min_single_260224_233447_380062"
-        ),
-        "stats_json": (
-            "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
-            "paper_runs/single_mutation/zea_msr_min_single/"
-            "stats_zea_msr_min_single.json"
-        ),
-    },
-]
-
-
-# Maximization (A. thaliana MSR model) of 100 random sequences plus four
-# homopolymers (3000 x A/T/C/G), shown as the top row of figure S1.
-_RANDOM_FIG2_RUN: Dict[str, str] = {
-    "row_label": "Maximization\nrandom sequences",
-    "y_label": "Maximum deepCRE prediction",
-    "results_folder": (
-        "/home/gernot/ARCitect/ARCs/dream/assays/Evolution_runs/dataset/"
-        "paper_runs/single_mutation/"
-        "random_sequences_max_msr_single_260224_122135_065103"
-    ),
-    "stats_json": (
-        "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
-        "paper_runs/single_mutation/random_max_msr_single/"
-        "stats_random_max_msr_single.json"
-    ),
-}
-# Poly-A, poly-T, poly-C and poly-G: they sit apart from the random sequences in
-# the scatter (start or final fitness), so they get their own marker.
-_HOMOPOLYMER_GENES = (
-    "random_sequence_100_260224_134612_314833",
-    "random_sequence_101_260224_134633_563364",
-    "random_sequence_102_260224_134640_396735",
-    "random_sequence_103_260224_134700_980695",
-)
-
-
-_BOLD_MATHTEXT = {
-    "mathtext.fontset": "custom",
-    "mathtext.it": "sans:italic:bold",
-    "mathtext.rm": "sans:bold",
-}
-
-
-def fig_s1() -> None:
-    """Compose supplementary figure S1: figure 2 for random sequences and Z. mays.
-
-    Identical layout to figure 2 (scatter of start vs. final fitness, average
-    normalized Pareto front, histogram of mutations at half max effect), drawn by
-    its populate function: random-sequence max run on top (A-C, homopolymers as
-    diamonds), then the maize max and min runs. Unlike figure 2, the Pareto
-    fronts are shown over their full range.
-    """
-    # Row labels are bold; render their mathtext (italic species names) bold too.
-    # matplotlib 3.7 has no \mathbfit, and the row labels are S1's only mathtext.
-    with publication_style(), plt.rc_context(_BOLD_MATHTEXT):
-        fig = plt.figure(
-            figsize=figure_size_inches(DOUBLE_COLUMN_MM, 150.0), layout="constrained"
-        )
-        # Maize optimizes more slowly than A. thaliana, so fig 2's crop at 45
-        # mutations would cut the fronts before they saturate: show the full range.
-        _populate_fig2(
-            fig,
-            [_RANDOM_FIG2_RUN] + _ZEA_FIG2_RUNS,
-            pareto_x_max=None,
-            panel_letters=(("A", "B", "C"), ("D", "E", "F"), ("G", "H", "I")),
-            marked_genes=_HOMOPOLYMER_GENES,
-        )
-        # Axes order: colorbar, then scatter, Pareto, histogram per row.
-        scatter_ax, histogram_ax = fig.axes[1], fig.axes[3]
-        scatter_ax.legend(
-            handles=[
-                Line2D([], [], linestyle="", marker="o", color="0.5", label="random"),
-                Line2D(
-                    [], [], linestyle="", marker="D", markerfacecolor="0.5",
-                    markeredgecolor="black", label="homopolymer",
-                ),
-            ],
-            loc="lower right",
-        )
-        # The random run has ~1/10 of the maize genes: give its histogram its own
-        # y-scale instead of the shared one, which squashes it flat.
-        histogram_ax.autoscale(axis="y")
-        histogram_ax.yaxis.set_major_locator(MaxNLocator(integer=True))
-        os.makedirs(OUTPUT_DIR, exist_ok=True)
-        save_publication_figure(
-            fig, os.path.join(OUTPUT_DIR, "figS1_fig2_zea.svg")
-        )
-        plt.close(fig)
-
-
-# ==================================== figure S2 =====================================
-
-# Supplementary figure S2: composition shift when an SSR model optimizes the genes
-# of the other species (analysis by Julian). Summarized mutation JSONs (final
-# generation 4999) of the two heterologous runs; each run also holds the unmutated
-# genes, which serve as the "before" set. A species' native composition comes from all
-# its annotated genes (analysis_julian/extract_native_genomes.sh).
-_SSR_ANALYSIS_DIR = (
-    "/home/gernot/ARCitect/ARCs/dream/assays/Evo_run_analysis/dataset/"
-    "comparison_zea_ara/SSR_regular_extractionwindow/analysis_gernot"
-)
-_SSR_ARA_GENES_ZEA_MODEL = os.path.join(
-    _SSR_ANALYSIS_DIR, "ara_genes_zea_model_ssr_regular",
-    "all_mutated_sequences_ara_genes_zea_model_ssr_regular_gen4999.json",
-)
-_SSR_ZEA_GENES_ARA_MODEL = os.path.join(
-    _SSR_ANALYSIS_DIR, "zea_genes_ara_model_ssr_regular",
-    "all_mutated_sequences_zea_genes_ara_model_ssr_regular_gen4999.json",
-)
-_SSR_RUN_TITLES = {
-    _SSR_ARA_GENES_ZEA_MODEL: "$\\it{A.\\ thaliana}$ genes × $\\it{Z.\\ mays}$ model",
-    _SSR_ZEA_GENES_ARA_MODEL: "$\\it{Z.\\ mays}$ genes × $\\it{A.\\ thaliana}$ model",
-}
-_SSR_RUN_TICK_LABELS = {
-    _SSR_ARA_GENES_ZEA_MODEL: "$\\it{A.\\ thaliana}$ genes\n× $\\it{Z.\\ mays}$ model",
-    _SSR_ZEA_GENES_ARA_MODEL: "$\\it{Z.\\ mays}$ genes\n× $\\it{A.\\ thaliana}$ model",
-}
-_SSR_NATIVE_GENOMES_DIR = "/home/gernot/Code/PhD_Code/evo_result_analysis/src/workflows/analysis_julian/native_genomes"
-_SSR_ARA_NATIVE = os.path.join(_SSR_NATIVE_GENOMES_DIR, "arabidopsis_all_genes.fa")
-_SSR_ZEA_NATIVE = os.path.join(_SSR_NATIVE_GENOMES_DIR, "zea_all_genes.fa")
-_SSR_N_BOOT = 1000
-_SSR_N_NULL_DRAWS = 200
-_SSR_SEED = 0
-_SSR_BEFORE_COLOR = "0.75"
-_SSR_AFTER_COLOR = "0.35"
-
-
-def _ssr_composition_numbers() -> Dict:
-    """Per-gene GC (%) of the four groups of panel C and the JSD summary of panel D."""
-    ara_run = load_sequences(_SSR_ARA_GENES_ZEA_MODEL)
-    zea_run = load_sequences(_SSR_ZEA_GENES_ARA_MODEL)
-    gc_percent = {
-        "A. thaliana genes, before": [100 * gc(g.reference_sequence) for g in ara_run.values()],
-        "A. thaliana genes, optimized by Z. mays model": [100 * gc(g.mutated_sequence) for g in ara_run.values()],
-        "Z. mays genes, optimized by A. thaliana model": [100 * gc(g.mutated_sequence) for g in zea_run.values()],
-        "Z. mays genes, before": [100 * gc(g.reference_sequence) for g in zea_run.values()],
-    }
-    rng = np.random.default_rng(_SSR_SEED)
-    ara_before = one_hot([g.reference_sequence for g in ara_run.values()])
-    zea_before = one_hot([g.reference_sequence for g in zea_run.values()])
-    ara_native = load_native_sequences(_SSR_ARA_NATIVE)
-    zea_native = load_native_sequences(_SSR_ZEA_NATIVE)
-    ara_native_profile = profile_from_counts(base_counts(ara_native))
-    zea_native_profile = profile_from_counts(base_counts(zea_native))
-    jsd_to_model_species = {
-        # ara genes are compared with the Z. mays native composition and vice versa; the noise floor is the
-        # mean JSD of as many randomly drawn native genes as the compared set holds
-        _SSR_ARA_GENES_ZEA_MODEL: {
-            **jsd_before_after(ara_before, one_hot([g.mutated_sequence for g in ara_run.values()]),
-                               zea_native_profile, _SSR_N_BOOT, rng),
-            "noise_floor": jsd_null(zea_native, zea_native_profile, len(ara_run), _SSR_N_NULL_DRAWS, rng),
-        },
-        _SSR_ZEA_GENES_ARA_MODEL: {
-            **jsd_before_after(zea_before, one_hot([g.mutated_sequence for g in zea_run.values()]),
-                               ara_native_profile, _SSR_N_BOOT, rng),
-            "noise_floor": jsd_null(ara_native, ara_native_profile, len(zea_run), _SSR_N_NULL_DRAWS, rng),
-        },
-    }
-    return {"gc_percent": gc_percent, "jsd": jsd_to_model_species}
-
-
-def _print_ssr_numbers(numbers: Dict) -> None:
-    """Print the plotted values, for comparison with Julian's report."""
-    for group, values in numbers["gc_percent"].items():
-        print(f"GC {group}: mean {np.mean(values):.2f} %")
-    for run, summary in numbers["jsd"].items():
-        print(f"JSD {os.path.basename(os.path.dirname(run))} to model-species native: "
-              + ", ".join(f"{key} {value[0]:.5f} [{value[1]:.5f}, {value[2]:.5f}]"
-                          for key, value in summary.items() if key != "noise_floor")
-              + f", noise floor {summary['noise_floor']:.5f}")
-
-
-def _draw_jsd_summary(ax: plt.Axes, jsd_summary: Dict) -> None:
-    """Before/after mean JSD to the model species' native composition, 95 % CIs, noise floor as dashes."""
-    for position, summary in enumerate(jsd_summary.values()):
-        for offset, key, color in [(-0.12, "before", _SSR_BEFORE_COLOR), (0.12, "after", _SSR_AFTER_COLOR)]:
-            value, low, high = summary[key]
-            ax.errorbar(position + offset, value, yerr=[[value - low], [high - value]], fmt="o", color=color,
-                        label=key if position == 0 else "_nolegend_")
-        ax.plot([position - 0.3, position + 0.3], [summary["noise_floor"]] * 2, color="0.5", linestyle="--",
-                label="noise floor" if position == 0 else "_nolegend_")
-    ax.set_xticks(range(len(jsd_summary)))
-    ax.set_xticklabels([_SSR_RUN_TICK_LABELS[run] for run in jsd_summary])
-    ax.set_xlim(-0.6, len(jsd_summary) - 0.4)
-    ax.set_ylim(bottom=0)
-    ax.set_ylabel("JSD to model species' native\ncomposition (bits)")
-    ax.legend(frameon=False, loc="center")
-
-
-def _populate_fig_s2(fig: Figure, numbers: Dict) -> None:
-    """Draw S2: net-change lines (A, B), per-gene GC boxplots (C), JSD summary (D)."""
-    # middle row: gap between top and bottom row that holds the shared A/C/G/T legend
-    grid = fig.add_gridspec(nrows=3, ncols=2, height_ratios=[1.0, 0.12, 1.0])
-    line_a, line_b, gc_ax, jsd_ax = [fig.add_subplot(grid[row, column]) for row in (0, 2) for column in range(2)]
-    legend_ax = fig.add_subplot(grid[1, :])
-    legend_ax.axis("off")
-    for ax, run in zip([line_a, line_b], [_SSR_ARA_GENES_ZEA_MODEL, _SSR_ZEA_GENES_ARA_MODEL]):
-        _, _, net_change_by_position = calculate_positional_nucleotide_change(run)
-        make_line_plot_rolling_window(net_change_by_position, "unused_diff", "png", window_size=WINDOW_SIZE,
-                                      titles=False, ax=ax, plot_sum=False)
-        panel_legend = ax.get_legend()
-        if panel_legend is not None:
-            panel_legend.remove()
-        ax.set_title(_SSR_RUN_TITLES[run])
-    sync_axis_limits([line_a, line_b], sync_x=False)
-    line_b.set_ylabel("")
-    legend_ax.legend(handles=[Line2D([0], [0], color=COLORS[base], label=base) for base in "ACGT"],
-                     ncol=4, frameon=False, loc="center")
-
-    gc_percent = numbers["gc_percent"]
-    gc_ax.boxplot(list(gc_percent.values()), patch_artist=True, boxprops={"facecolor": "white"},
-                  flierprops={"markersize": 2}, medianprops={"color": "black"})
-    gc_ax.set_xticks(range(1, len(gc_percent) + 1))
-    gc_ax.set_xticklabels(["before", "optimized", "optimized", "before"])
-    for center, species in [(1.5, "$\\it{A.\\ thaliana}$ genes"), (3.5, "$\\it{Z.\\ mays}$ genes")]:
-        # x in data coordinates, y in axes fraction: centred under each pair of boxes
-        gc_ax.text(center, -0.14, species, transform=gc_ax.get_xaxis_transform(), ha="center", va="top")
-    gc_ax.set_ylabel("GC content per gene (%)")
-
-    _draw_jsd_summary(jsd_ax, numbers["jsd"])
-    for ax, letter in zip([line_a, line_b, gc_ax, jsd_ax], "ABCD"):
-        panel_label(ax, letter)
-
 
 def fig_s2() -> None:
     """Compose supplementary figure S2: SSR models shift heterologous genes toward their own species' composition.
@@ -1092,10 +1095,9 @@ SUPPLEMENTARY_FIGURES: List = [fig_s1, fig_s2, fig_s3, fig_s4, fig_s6]
 
 def main() -> None:
     """Render every supplementary figure into :data:`OUTPUT_DIR`."""
-    # for figure_function in SUPPLEMENTARY_FIGURES:
-    #     figure_function()
-    #     print(f"Rendered {figure_function.__name__}")
-    fig_s1()
+    for figure_function in SUPPLEMENTARY_FIGURES:
+        figure_function()
+        print(f"Rendered {figure_function.__name__}")
 
 
 if __name__ == "__main__":
